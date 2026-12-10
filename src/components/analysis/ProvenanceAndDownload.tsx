@@ -5,6 +5,8 @@ import {
   ArrowDownTrayIcon 
 } from '@heroicons/react/24/solid';
 import { type DisplayJob, DEMO_PROJECT_ID } from '../../types';
+import { ipfsUrl } from '../../utils/ipfsGateway';
+import InfoPopover from '../InfoPopover';
 
 // --- Type Definitions ---
 // Define a specific type for the metadata prop for clarity and safety.
@@ -38,6 +40,10 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
         <div className="bg-gray-800 p-6 rounded-lg shadow-lg">
           <h3 className="text-lg font-semibold mb-4 text-gray-200 flex items-center gap-2">
             <FingerPrintIcon className="h-6 w-6 text-cyan-400" /> Verifiability & Provenance
+            <InfoPopover title="Why the input hash matters" align="right">
+              <p>The SHA-256 hash is a fingerprint of the exact input file. Change one byte and the hash changes completely.</p>
+              <p>It is stored in this result's metadata.json and in the project's on-chain log entry, so anyone with the original file can prove these results came from it (use the Verify page).</p>
+            </InfoPopover>
           </h3>
           <div className="bg-gray-900/50 p-4 rounded-lg text-sm space-y-2">
             <p><strong className="text-gray-400">Analysis Agent:</strong> <span className="font-mono">{metadata.analysis_agent || 'N/A'}</span></p>
@@ -57,10 +63,14 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
         <div className="bg-gray-800 p-6 rounded-lg shadow-lg">
             <h3 className="text-lg font-semibold mb-4 text-gray-200 flex items-center gap-2">
               <CheckCircleIcon className="h-6 w-6 text-green-400" /> Analysis Logged On-Chain
+              <InfoPopover title="What was recorded" align="right">
+                <p>A permanent entry in this project's Flow logbook. It holds the agent, a description with the input hash, the time, and the IPFS address (CID) of the result bundle.</p>
+                <p>The result files themselves live on IPFS. The CID is derived from their content, so the entry pins exactly these files.</p>
+              </InfoPopover>
             </h3>
             <div className="bg-gray-900/50 p-4 rounded-lg text-sm space-y-2">
               <p><strong className="text-gray-400">Agent Type:</strong> <span className="font-mono">{job.logData.agent}</span></p>
-              <p><strong className="text-gray-400">Result CID:</strong> <a href={`https://scarlet-additional-rabbit-987.mypinata.cloud/ipfs/${job.logData.ipfsHash}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 font-mono text-xs break-all hover:underline">{job.logData.ipfsHash}</a></p>
+              <p><strong className="text-gray-400">Result CID (IPFS):</strong> <a href={`${ipfsUrl(job.logData.ipfsHash)}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 font-mono text-xs break-all hover:underline">{job.logData.ipfsHash}</a></p>
               <p><strong className="text-gray-400">Timestamp:</strong> <span className="font-mono text-xs">{new Date(parseFloat(job.logData.timestamp) * 1000).toLocaleString()}</span></p>
             </div>
         </div>

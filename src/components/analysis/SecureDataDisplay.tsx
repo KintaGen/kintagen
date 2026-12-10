@@ -11,6 +11,7 @@ import {
 import { useNostr, NOSTR_APP_TAG, NOSTR_SHARING_DATA_OP_TAG, NOSTR_SHARE_DATA_OP_TAG } from '../../contexts/NostrContext';
 import { useSecureLog } from '../../hooks/useSecureLog'; // Import useSecureLog
 import { useFlowCurrentUser } from '@onflow/react-sdk';
+import InfoPopover from '../InfoPopover';
 
 export interface SecureDataInfo {
   nostr_event_id: string; // The event ID of the original data event
@@ -293,12 +294,16 @@ const SecureDataDisplay: React.FC<SecureDataDisplayProps> = ({ secureDataInfo })
   return (
     <div className="bg-gray-800 p-6 rounded-lg shadow-lg">
       <h3 className="text-lg font-semibold mb-4 text-gray-200 flex items-center gap-2">
-        <LockClosedIcon className="h-6 w-6 text-blue-400" /> Encrypted Data Linked (Nostr)
+        <LockClosedIcon className="h-6 w-6 text-blue-400" /> Encrypted Raw Data
+        <InfoPopover title="How access to raw data works" align="right">
+          <p>The owner encrypted the original input in their browser with their Nostr key and stored only the encrypted file on IPFS. Nobody else can read it as-is.</p>
+          <p>Requesting access sends the owner an encrypted Nostr message. If they agree, their browser re-encrypts the file for your key and tells you where it is; you can then decrypt and download it here or in My Profile → Data Shared.</p>
+        </InfoPopover>
       </h3>
 
       <div className="bg-gray-900/50 p-4 rounded-lg text-sm space-y-3">
         <p className="text-gray-300">
-          Raw input data for this log entry was encrypted and linked to a Nostr event.
+          The raw input for this log entry is stored encrypted on IPFS. Only the owner, and people they share it with, can open it.
         </p>
 
         <div className="space-y-2">
@@ -349,12 +354,12 @@ const SecureDataDisplay: React.FC<SecureDataDisplayProps> = ({ secureDataInfo })
       <div className="mt-6 text-center">
         {isOwner ? (
           <p className="text-blue-400 font-semibold">
-            You own this data. Access it via 'Secure Data Logs'.
+            You own this data. Find it in My Profile → Secure Logs.
           </p>
         ) : !currentUserPubkey ? (
           <>
             <p className="text-amber-300 text-sm mb-3">
-              Initialize your Nostr ID with your Flow wallet to check if this data was already shared with you.
+              Sign in with your Nostr identity (from your Flow wallet) to request access or see whether it was already shared with you.
             </p>
             {flowUser?.loggedIn ? (
               <button
@@ -365,11 +370,11 @@ const SecureDataDisplay: React.FC<SecureDataDisplayProps> = ({ secureDataInfo })
                   }`}
                 disabled={isNostrConnecting}
               >
-                {isNostrConnecting ? 'Initializing...' : 'Initialize Nostr ID'}
+                {isNostrConnecting ? 'Waiting for signature…' : 'Sign with wallet'}
               </button>
             ) : (
               <p className="text-xs text-gray-400">
-                Connect your Flow wallet first. The Nostr ID is derived from your wallet signature.
+                Connect your Flow wallet first (sidebar). Your Nostr identity is derived from a wallet signature.
               </p>
             )}
           </>

@@ -8,7 +8,6 @@ import {
   BeakerIcon,
   CubeTransparentIcon,
   LockClosedIcon,
-  CpuChipIcon,
   FingerPrintIcon,
   DocumentDuplicateIcon,
   LinkIcon,
@@ -18,6 +17,7 @@ import {
 } from '@heroicons/react/24/solid';
 
 import LatestMintsSection from '../components/home/LatestMintsSection';
+import HowItWorksSection from '../components/home/HowItWorksSection';
 
 // Animation variants for staggered entrance
 const containerVariants: Variants = {
@@ -120,8 +120,8 @@ const HomePage: React.FC = () => {
               for Your Research
             </h1>
             <p className="max-w-2xl mx-auto text-lg text-gray-400 mb-10 leading-relaxed">
-              Your data stays with you. KintaGen creates an unbreakable, on-chain link between your local datasets,
-              your analysis, and your results. Never again question which data produced which outcome.
+              KintaGen records a permanent, verifiable link between your datasets, your analysis and your results.
+              Raw data never goes on chain, only its fingerprint, so you can always prove which data produced which outcome.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
               <Link
@@ -135,9 +135,13 @@ const HomePage: React.FC = () => {
                 to="/analysis"
                 className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-gray-600 text-white font-semibold py-3 px-7 rounded-xl transition-all duration-200 hover:-translate-y-0.5"
               >
-                Run Analysis
+                Try a Demo Analysis
               </Link>
             </div>
+            <p className="mt-4 text-xs text-gray-500">
+              No account needed to explore.{' '}
+              <Link to="/how-it-works" className="text-purple-400 hover:text-purple-300">How it works</Link>
+            </p>
           </motion.div>
         </div>
 
@@ -174,10 +178,10 @@ const HomePage: React.FC = () => {
             viewport={{ once: true, margin: '-50px' }}
           >
             <FeatureCard color="blue" icon={<FingerPrintIcon className="h-5 w-5 text-blue-400" />} title="Data Integrity via Hashing">
-              KintaGen doesn't store your sensitive files. It calculates a unique fingerprint (CID) for your data, which is then used to track its usage and verify its integrity over time.
+              KintaGen computes a SHA-256 fingerprint of your input data and records it with each result. Anyone holding the file can re-hash it and check it matches.
             </FeatureCard>
-            <FeatureCard color="green" icon={<LockClosedIcon className="h-5 w-5 text-green-400" />} title="Controlled Access to Records">
-              A project's verifiable logbook is a valuable asset. Using a digital 'key', you grant collaborators permission to view and contribute to the immutable project record.
+            <FeatureCard color="green" icon={<LockClosedIcon className="h-5 w-5 text-green-400" />} title="Controlled Access to Raw Data">
+              Raw data can be encrypted in your browser before it is stored. Other researchers request access through encrypted Nostr messages, and you decide who receives a copy.
             </FeatureCard>
             <FeatureCard color="purple" icon={<CubeTransparentIcon className="h-5 w-5 text-purple-400" />} title="Immutable Audit Trails">
               The fingerprints of your data, code, and results are permanently recorded in an on-chain log. This creates an unchangeable, time-stamped history of your research.
@@ -185,31 +189,8 @@ const HomePage: React.FC = () => {
           </motion.div>
         </section>
 
-        {/* ── AI Layer ── */}
-        <section className="py-14 px-4">
-          <motion.div
-            className="relative overflow-hidden text-center bg-gradient-to-br from-gray-800/80 to-fuchsia-900/20 border border-fuchsia-700/30 rounded-2xl p-10"
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-          >
-            <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute top-0 right-0 w-48 h-48 bg-fuchsia-600/10 rounded-full blur-3xl" />
-              <div className="absolute bottom-0 left-0 w-32 h-32 bg-purple-600/10 rounded-full blur-2xl" />
-            </div>
-            <div className="relative">
-              <div className="inline-block bg-fuchsia-900/40 border border-fuchsia-700/50 p-3 rounded-xl mb-4">
-                <CpuChipIcon className="h-7 w-7 text-fuchsia-400" />
-              </div>
-              <h2 className="text-2xl font-bold text-white mb-4">Unlock Deeper Insights from Your Records</h2>
-              <p className="max-w-2xl mx-auto text-gray-400 leading-relaxed">
-                KintaGen's AI works on the rich metadata within your project logs. Ask questions about your research history,
-                find past analyses, and ensure consistency across your experiments — all without exposing your raw data.
-              </p>
-            </div>
-          </motion.div>
-        </section>
+        {/* ── How it works: the role of each piece (AI is shown as planned) ── */}
+        <HowItWorksSection />
 
         <LatestMintsSection />
 
@@ -255,7 +236,7 @@ const HomePage: React.FC = () => {
                   <h3 className="text-xl font-bold text-white">Run Verifiable Analysis</h3>
                 </div>
                 <p className="text-gray-400 mb-5 leading-relaxed text-sm">
-                  Link a registered dataset to an analysis. Run the computation and permanently record the fingerprints of the results and plots to your project's log.
+                  Run LD50 or GC-MS on our analysis worker, review the results, then record their fingerprints in your project's log. Demo Mode needs no wallet.
                 </p>
                 <span className="font-semibold text-cyan-400 flex items-center gap-2 text-sm">
                   Run an Analysis <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />

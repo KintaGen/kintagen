@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import * as nip19 from 'nostr-tools/nip19';
 import { 
-    QuestionMarkCircleIcon, 
     EyeIcon, 
     EyeSlashIcon, 
     ClipboardDocumentIcon, 
@@ -54,10 +53,11 @@ const NostrEphemeralKeyInfo: React.FC<NostrInfoProps> = ({ pubkey, privKey }) =>
                         <InformationCircleIcon className="h-6 w-6 text-blue-300" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-bold text-white mb-2">Your Ephemeral Nostr Identity is Ready!</h3>
+                        <h3 className="text-lg font-bold text-white mb-2">You're using a temporary Nostr key</h3>
                         <p className="text-gray-300 text-sm mb-4 leading-relaxed">
-                            We've just generated a temporary Nostr identity for you. This key pair is unique to you and allows you to participate in the Nostr network right away! 
-                            While it's "ephemeral" for this session, you can actually keep and reuse it across many other Nostr apps.
+                            This key was created in your browser and is held only in this tab's memory. It disappears when you reload or close the page.
+                            To keep this identity, save the private key (nsec) below. You can paste it back into KintaGen
+                            ("I saved a key before" in the connect dialog) or import it into a Nostr extension.
                         </p>
                         <a 
                             href="https://nostr.com/" 
@@ -74,7 +74,7 @@ const NostrEphemeralKeyInfo: React.FC<NostrInfoProps> = ({ pubkey, privKey }) =>
             {/* --- VIEW EXTERNAL --- */}
             <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-6">
                 <p className="text-gray-400 text-sm">
-                    Your generated identity is live on Nostr! See your public profile:
+                    See how your public profile looks in another Nostr app:
                 </p>
                 <a 
                     href={`https://snort.social/p/${npub}`}

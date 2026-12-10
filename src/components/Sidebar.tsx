@@ -9,10 +9,12 @@ import {
   ChevronDownIcon,
   ShieldCheckIcon,
   ChatBubbleBottomCenterTextIcon,
+  QuestionMarkCircleIcon,
 } from '@heroicons/react/24/outline';
 import { Connect } from "@onflow/react-sdk";
 import clsx from 'clsx';
 import { useNostr } from '../contexts/NostrContext';
+import IdentityStatus from './nostr/IdentityStatus';
 
 interface SubNavLinkInfo {
   name: string;
@@ -42,12 +44,14 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
     }));
   };
 
+  // Connecting or disconnecting the wallet ends the current Nostr session, because a
+  // wallet-derived identity belongs to one wallet (see How it works).
   const handleFlowConnect = async () => {
-    if (pubkey) await logoutNostr();
+    if (pubkey) logoutNostr();
   };
 
   const handleFlowDisconnect = async () => {
-    if (pubkey) await logoutNostr();
+    if (pubkey) logoutNostr();
   };
 
   const navLinks: NavLinkInfo[] = [
@@ -62,12 +66,12 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
       activeGlow: 'shadow-glow-purple',
       subLinks: [
         { name: 'LD50', to: '/analysis' },
-        { name: 'NMR', to: '/analysis-nmr' },
-        { name: 'XCMS', to: '/analysis-xcms' },
+        { name: 'GC-MS', to: '/analysis-xcms' },
         { name: 'Custom Observation', to: '/custom' },
       ],
     },
     { name: 'Verify', to: '/verify', icon: ShieldCheckIcon, iconColor: 'text-green-400', activeGlow: 'shadow-glow-cyan' },
+    { name: 'How it works', to: '/how-it-works', icon: QuestionMarkCircleIcon, iconColor: 'text-gray-400', activeGlow: 'shadow-glow-purple' },
   ];
 
   return (
@@ -99,11 +103,12 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
 
       <nav className="flex-1 p-3 overflow-y-auto space-y-0.5">
         {/* Connect wallet */}
-        <div className="px-2 py-2 mb-2">
+        <div className="px-2 py-2 mb-2 space-y-3">
           <Connect
             onConnect={handleFlowConnect}
             onDisconnect={handleFlowDisconnect}
           />
+          <IdentityStatus />
         </div>
 
         {/* Nav links */}
@@ -186,7 +191,7 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
       {/* Footer */}
       <div className="p-3 border-t border-gray-700/50">
         <Link
-          to="feedback"
+          to="/feedback"
           className="flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 bg-purple-900/20 border border-purple-700/30 text-purple-300 hover:bg-purple-900/40 hover:border-purple-600/50 hover:text-purple-200"
         >
           <ChatBubbleBottomCenterTextIcon className="h-4 w-4" />

@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useNostr, type NostrProfile } from '../contexts/NostrContext';
+import { DEFAULT_AVATAR, fallbackToDefaultAvatar, shortNpub, toNpub } from '../components/nostr/identity';
 import { useNftsByOwner, type NftProject } from '../flow/kintagen-nft'; // Import useNftsByOwner and NftProject
 
 import ProjectGrid from '../components/projects/ProjectGrid'; // For displaying minted NFTs
@@ -46,7 +47,7 @@ const IndividualProfilePage: React.FC = () => {
 
   usePageTitle(profile?.name ? `${profile.name}'s Profile` : 'Nostr Profile');
 
-  const defaultPicture = "https://via.placeholder.com/150/4B5563/D1D5DB?text=No+Pic"; // A gray placeholder
+  const defaultPicture = DEFAULT_AVATAR;
   const profilePicture = profile?.picture || defaultPicture;
 
   if (isProfileLoading) {
@@ -54,7 +55,7 @@ const IndividualProfilePage: React.FC = () => {
       <div className="max-w-7xl mx-auto p-4 md:p-8 text-center">
         <h1 className="text-3xl font-bold mb-8">Loading Profile...</h1>
         <UserCircleIcon className="h-24 w-24 text-gray-600 animate-pulse mx-auto" />
-        <p className="text-gray-400 mt-4">Fetching Nostr profile data...</p>
+        <p className="text-gray-400 mt-4">Fetching the profile from Nostr relays…</p>
       </div>
     );
   }
@@ -71,8 +72,9 @@ const IndividualProfilePage: React.FC = () => {
   if (!profile) {
     return (
       <div className="max-w-7xl mx-auto p-4 md:p-8 text-center text-gray-400 bg-gray-800/50 rounded-lg">
-        <h1 className="text-3xl font-bold mb-8">Profile Not Found</h1>
-        <p>No KintaGen Nostr profile found for public key: {pubkey}</p>
+        <h1 className="text-3xl font-bold mb-4">Profile Not Found</h1>
+        <p>No Nostr profile was found for <span className="font-mono">{pubkey ? shortNpub(pubkey) : ''}</span> on the relays KintaGen reads from.</p>
+        <p className="text-sm text-gray-500 mt-2">The person may not have saved a profile yet, or the relays may be unreachable right now.</p>
       </div>
     );
   }
@@ -92,14 +94,14 @@ const IndividualProfilePage: React.FC = () => {
               src={profilePicture} 
               alt={profile.name || "Nostr User"} 
               className="w-20 h-20 rounded-full object-cover border-2 border-purple-500 flex-shrink-0" 
-              onError={(e) => { (e.target as HTMLImageElement).src = defaultPicture; }}
+              onError={fallbackToDefaultAvatar}
             />
           ) : (
             <UserCircleIcon className="w-20 h-20 text-gray-500 flex-shrink-0" />
           )}
           <div>
             <h1 className="text-3xl font-bold text-white">{profile.name || "Anonymous Nostr User"}</h1>
-            <p className="text-sm text-gray-500 font-mono">Pubkey: {pubkey?.slice(0, 8)}...{pubkey?.slice(-8)}</p>
+            <p className="text-sm text-gray-500 font-mono" title={pubkey ? toNpub(pubkey) : undefined}>{pubkey ? shortNpub(pubkey) : ""}</p>
           </div>
         </div>
 

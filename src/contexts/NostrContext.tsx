@@ -1,10 +1,18 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { SimplePool } from 'nostr-tools/pool';
 import { finalizeEvent, getPublicKey, type Event as NostrEvent, generateSecretKey } from 'nostr-tools/pure';
+import type { WindowNostr } from 'nostr-tools/nip07';
 import { useFlowCurrentUser } from '@onflow/react-sdk';
 import * as fcl from "@onflow/fcl";
 import { nip19 } from 'nostr-tools';
 import { Buffer } from 'buffer'; // Required for Buffer.from(hexString, 'hex') if not polyfilled
+
+// NIP-07 browser extensions (Alby, nos2x, ...) inject `window.nostr`.
+declare global {
+  interface Window {
+    nostr?: WindowNostr;
+  }
+}
 
 fcl.config()
   .put("accessNode.api", "https://rest-testnet.onflow.org")
@@ -16,6 +24,43 @@ const RELAYS = [
   'wss://nos.lol',
   'wss://relay.snort.social'
 ];
+
+/** How the current Nostr identity was obtained. */
+export type NostrLoginMethod = 'flow' | 'extension' | 'generated' | 'imported';
+
+/**
+ * Resolves with the first relay that accepts the event; rejects only if every relay fails.
+ * (Same behaviour as Promise.any, written out because the TS lib target predates it.)
+ */
+const publishToAnyRelay = (publishes: Promise<string>[]): Promise<string> =>
+  new Promise((resolve, reject) => {
+    if (publishes.length === 0) {
+      reject(new Error('No Nostr relays configured.'));
+      return;
+    }
+    let failures = 0;
+    publishes.forEach(p => p.then(resolve, () => {
+      failures += 1;
+      if (failures === publishes.length) reject(new Error('No Nostr relay accepted the event.'));
+    }));
+  });
+
+/** Accepts an `nsec1...` string or a 64-character hex secret key. Returns null when invalid. */
+const parseSecretKey = (input: string): Uint8Array | null => {
+  const value = input.trim();
+  try {
+    if (value.startsWith('nsec1')) {
+      const decoded = nip19.decode(value);
+      return decoded.type === 'nsec' ? (decoded.data as Uint8Array) : null;
+    }
+    if (/^[0-9a-fA-F]{64}$/.test(value)) {
+      return Uint8Array.from(value.match(/.{2}/g)!.map(byte => parseInt(byte, 16)));
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
 
 export interface NostrLink {
   title: string;
@@ -44,6 +89,13 @@ interface NostrContextType {
   connectWithFlow: () => Promise<{ pubkey: string; privKey: Uint8Array } | null>;
   connectWithExtension: () => Promise<{ pubkey: string; privKey: Uint8Array } | null>;
   generateAndConnectKeys: () => Promise<{ pubkey: string; privKey: Uint8Array } | null>;
+  /** Log in with an existing key (nsec or hex). The key is kept in memory only. */
+  connectWithSecretKey: (secret: string) => Promise<{ pubkey: string; privKey: Uint8Array } | null>;
+  /** Which method produced the current identity (null when not connected). */
+  loginMethod: NostrLoginMethod | null;
+  /** Last connection error, for display in the login modal. */
+  connectError: string | null;
+  clearConnectError: () => void;
   updateProfile: (name: string, about: string, links: NostrLink[], flowWalletAddress?: string, picture?: string) => Promise<void>;
   fetchProfileByFlowWalletAddress: (flowAddr: string) => Promise<NostrProfile | null>;
   fetchAllProfiles: () => Promise<NostrProfile[]>;
@@ -60,7 +112,7 @@ interface NostrContextType {
   closeNostrLoginModal: () => void;
   logoutFlow: () => Promise<void>;
   logoutNostr: () => void;
-  subscribeToDMs: () => void;
+  subscribeToDMs: (OP_TAG: string, originalCID?: string | null) => Promise<() => void>;
   decryptDM: (event: AppNostrEvent) => Promise<string | null>;
   encryptedMessages: NostrEvent[];
   pool: SimplePool;
@@ -74,23 +126,32 @@ export const NOSTR_APP_TAG = 'kintagendemo-v0';
 export const NOSTR_SHARE_DATA_OP_TAG = `${NOSTR_APP_TAG}-datashare`;
 export const NOSTR_SHARING_DATA_OP_TAG = `${NOSTR_APP_TAG}-datasharing`
 export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user: flowUser, logOut: flowLogOut } = useFlowCurrentUser(); // Corrected destructuring for flowLogOut
+  // The react-sdk hook exposes `unauthenticate` (there is no `logOut`).
+  const { user: flowUser, unauthenticate: flowLogOut } = useFlowCurrentUser();
 
   const [pool] = useState(() => new SimplePool());
   const [privKey, setPrivKey] = useState<Uint8Array | null>(null);
   const [pubkey, setPubkey] = useState<string | null>(null);
   const [profile, setProfile] = useState<NostrProfile | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loginMethod, setLoginMethod] = useState<NostrLoginMethod | null>(null);
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const clearConnectError = useCallback(() => setConnectError(null), []);
+  // Wallet address a Flow-derived identity belongs to (see the effect below).
+  const flowIdentityAddrRef = useRef<string | null>(null);
 
   const [feedbackMessages, setFeedbackMessages] = useState<AppNostrEvent[]>([]);
   const [isLoadingFeedbackMessages, setIsLoadingFeedbackMessages] = useState(true);
   const [cachedProfiles, setCachedProfiles] = useState<{ [pubkey: string]: NostrProfile }>({});
 
   const [showNostrLoginModal, setShowNostrLoginModal] = useState(false);
-  const openNostrLoginModal = useCallback(() => setShowNostrLoginModal(true), []);
+  const openNostrLoginModal = useCallback(() => {
+    setConnectError(null);
+    setShowNostrLoginModal(true);
+  }, []);
   const closeNostrLoginModal = useCallback(() => setShowNostrLoginModal(false), []);
 
-  const [encryptedMessages, setEncryptedMessages] = useState([]);
+  const [encryptedMessages, setEncryptedMessages] = useState<NostrEvent[]>([]);
 
   const logoutNostr = useCallback(() => {
     if (pubkey) { // Only log out if there's an active Nostr pubkey
@@ -98,8 +159,10 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setPubkey(null);
       setPrivKey(null);
       setProfile(null);
+      setLoginMethod(null);
       setEncryptedMessages([]);
-      setFeedbackMessages([]); // Clear feedback messages on Nostr logout
+      // The feedback channel is public and its subscription stays open, so its
+      // messages are kept across logins instead of being cleared here.
       setCachedProfiles({}); // Clear cached profiles on Nostr logout
     }
   }, [pubkey]);
@@ -107,7 +170,7 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const logoutFlow = useCallback(async () => {
     if (flowUser?.loggedIn) {
       console.log("Logging out of Flow wallet...");
-      await flowLogOut();
+      flowLogOut();
       // It's crucial here to also logout Nostr if it was tied to Flow
       // For simplicity and to prevent stale state, we'll call logoutNostr()
       // This ensures that if Flow was providing the identity, that identity is cleared.
@@ -115,6 +178,15 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [flowUser?.loggedIn, flowLogOut, logoutNostr]);
 
+
+  // A Flow-derived Nostr key belongs to one wallet. If that wallet disconnects or the
+  // account changes (e.g. from inside the wallet), end the derived identity too.
+  useEffect(() => {
+    if (loginMethod !== 'flow') return;
+    if (!flowUser?.loggedIn || flowUser.addr !== flowIdentityAddrRef.current) {
+      logoutNostr();
+    }
+  }, [loginMethod, flowUser?.loggedIn, flowUser?.addr, logoutNostr]);
 
   // --- Helper Functions ---
   const deriveNostrKey = async (signatureHex: string): Promise<Uint8Array> => {
@@ -158,9 +230,12 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const connectWithFlow = useCallback(async () => {
     if (!flowUser?.loggedIn || !flowUser?.addr) {
-      alert("Please log in to your Flow wallet first.");
+      const message = "Connect your Flow wallet first, then sign to create your Nostr identity.";
+      setConnectError(message);
+      if (!showNostrLoginModal) alert(message);
       return null;
     }
+    setConnectError(null);
     setIsLoading(true);
     try {
       await logoutNostr(); // NEW: Clear any previous Nostr identity before connecting with Flow
@@ -181,25 +256,29 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       setPrivKey(sk);
       setPubkey(pk);
+      setLoginMethod('flow');
+      flowIdentityAddrRef.current = flowUser.addr;
       await fetchProfile(pk); // Ensure profile is fetched after setting pubkey
       closeNostrLoginModal();
       return { pubkey: pk, privKey: sk };
 
     } catch (error: any) { // Corrected error typing to `any` for robustness
-      console.error("Nostr Login (Flow) Error:", error);
+      console.error("Nostr Login (Flow) Error:", error?.message || error);
+      setConnectError("The wallet signature was cancelled or failed, so no identity was created. Try again and approve the signature request.");
 
       logoutNostr(); // NEW: Reset Nostr if Flow connection fails
       return null;
     } finally {
       setIsLoading(false);
     }
-  }, [flowUser, fetchProfile, closeNostrLoginModal, logoutNostr]);
+  }, [flowUser, fetchProfile, closeNostrLoginModal, logoutNostr, showNostrLoginModal]);
 
   const connectWithExtension = useCallback(async () => {
     if (!window.nostr) {
-      alert("Nostr extension (e.g., Alby, Nos2x) not found. Please install one.");
+      setConnectError("No Nostr extension was found in this browser. Install one (for example Alby or nos2x), reload the page and try again.");
       return null;
     }
+    setConnectError(null);
     setIsLoading(true);
     try {
       await logoutFlow(); // NEW: Logout Flow if it was active
@@ -208,11 +287,13 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const pk = await window.nostr.getPublicKey();
       setPrivKey(null); // Extensions do not expose private keys
       setPubkey(pk);
+      setLoginMethod('extension');
       await fetchProfile(pk); // Ensure profile is fetched after setting pubkey
       closeNostrLoginModal();
       return { pubkey: pk, privKey: null as any }; // Explicitly return null for privKey
     } catch (error: any) { // Corrected error typing to `any`
-      console.error("Nostr Login (Extension) Error:", error);
+      console.error("Nostr Login (Extension) Error:", error?.message || error);
+      setConnectError("The extension did not share a public key (the request was refused or failed). Unlock the extension and try again.");
 
       logoutNostr(); // NEW: Reset Nostr if extension connection fails
       return null;
@@ -232,18 +313,48 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       setPrivKey(newPrivKey);
       setPubkey(newPubKey);
+      setLoginMethod('generated');
       await fetchProfile(newPubKey); // Ensure profile is fetched after setting pubkey
       closeNostrLoginModal();
-
-      const nsec = nip19.nsecEncode(newPrivKey);
-      console.log("Generated NSEC:", nsec);
-      console.log("Generated NPUB:", nip19.npubEncode(newPubKey));
+      // The key lives only in memory. Never log it: the UI offers an explicit backup step instead.
 
       return { pubkey: newPubKey, privKey: newPrivKey };
     } catch (error: any) { // Corrected error typing to `any`
-      console.error("Nostr Key Generation Error:", error);
+      console.error("Nostr Key Generation Error:", error?.message || error);
+      setConnectError("Could not create a new key. Please try again.");
 
       logoutNostr(); // NEW: Reset Nostr if key generation fails
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [fetchProfile, closeNostrLoginModal, logoutFlow, logoutNostr]);
+
+
+  const connectWithSecretKey = useCallback(async (secret: string) => {
+    const sk = parseSecretKey(secret);
+    if (!sk) {
+      setConnectError("That doesn't look like a Nostr private key. Paste an nsec1... key or a 64-character hex key.");
+      return null;
+    }
+    setConnectError(null);
+    setIsLoading(true);
+    try {
+      await logoutFlow();
+      await logoutNostr();
+
+      const pk = getPublicKey(sk);
+      setPrivKey(sk);
+      setPubkey(pk);
+      setLoginMethod('imported');
+      await fetchProfile(pk);
+      closeNostrLoginModal();
+      return { pubkey: pk, privKey: sk };
+    } catch (error: any) {
+      // Never log the key itself, only the failure.
+      console.error("Nostr Key Import Error:", error?.message || error);
+      setConnectError("Could not use that key. Please check it and try again.");
+      logoutNostr();
       return null;
     } finally {
       setIsLoading(false);
@@ -279,14 +390,14 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     try {
       if (privKey) {
-        signedEvent = finalizeEvent({ ...eventTemplate, pubkey }, privKey);
+        signedEvent = finalizeEvent(eventTemplate, privKey);
       } else if (window.nostr) {
         signedEvent = await window.nostr.signEvent(eventTemplate);
       } else {
         throw new Error("No private key or Nostr extension available to sign event.");
       }
 
-      await Promise.any(pool.publish(RELAYS, signedEvent));
+      await publishToAnyRelay(pool.publish(RELAYS, signedEvent));
       // Update local profile state immediately after successful publish
       setProfile({ name, about, picture, links, flowWalletAddress, pubkey, created_at: eventTemplate.created_at });
       setCachedProfiles(prev => ({
@@ -436,15 +547,17 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     try {
       if (privKey) {
-        signedEvent = finalizeEvent({ ...eventTemplate, pubkey }, privKey);
+        signedEvent = finalizeEvent(eventTemplate, privKey);
       } else if (window.nostr) {
         signedEvent = await window.nostr.signEvent(eventTemplate);
       } else {
         throw new Error("No private key or Nostr extension available to sign event.");
       }
 
-      await Promise.any(pool.publish(RELAYS, signedEvent));
-      setFeedbackMessages(prevMessages => [...prevMessages, signedEvent as AppNostrEvent].sort((a, b) => a.created_at - b.created_at));
+      await publishToAnyRelay(pool.publish(RELAYS, signedEvent));
+      setFeedbackMessages(prevMessages => prevMessages.some(msg => msg.id === signedEvent.id)
+        ? prevMessages
+        : [...prevMessages, signedEvent as AppNostrEvent].sort((a, b) => a.created_at - b.created_at));
       if (!cachedProfiles[pubkey]) {
         fetchProfileByPubkey(pubkey);
       }
@@ -454,6 +567,16 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [privKey, pubkey, pool, fetchProfileByPubkey, cachedProfiles]);
 
+  // Refs let the long-lived feedback subscription read the latest cache/fetcher
+  // without re-subscribing every time a profile is cached.
+  const cachedProfilesRef = useRef(cachedProfiles);
+  const fetchProfileByPubkeyRef = useRef(fetchProfileByPubkey);
+  useEffect(() => {
+    cachedProfilesRef.current = cachedProfiles;
+    fetchProfileByPubkeyRef.current = fetchProfileByPubkey;
+  }, [cachedProfiles, fetchProfileByPubkey]);
+
+  // One subscription to the public feedback channel for the lifetime of the provider.
   useEffect(() => {
     const filter = {
       kinds: [42],
@@ -461,11 +584,11 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       limit: 50,
     };
 
-    pool.subscribe(RELAYS, filter, {
+    const sub = pool.subscribe(RELAYS, filter, {
       onevent: (event: NostrEvent) => {
         const appEvent = event as AppNostrEvent;
-        if (!cachedProfiles[appEvent.pubkey]) {
-          fetchProfileByPubkey(appEvent.pubkey);
+        if (!cachedProfilesRef.current[appEvent.pubkey]) {
+          fetchProfileByPubkeyRef.current(appEvent.pubkey);
         }
 
         setFeedbackMessages(prevMessages => {
@@ -481,14 +604,10 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     });
 
-    // Keeping pool.close([]) as requested, assuming it effectively unsubscribes this specific filter.
-    // However, in nostr-tools v2, `sub.unsub()` is the idiomatic way to stop a specific subscription.
-    // If you experience memory leaks or continued event processing after this effect cleanup,
-    // consider re-evaluating the subscription management or updating nostr-tools usage.
     return () => {
-      pool.close([]);
+      sub.close();
     };
-  }, [pool, fetchProfileByPubkey, cachedProfiles]);
+  }, [pool]);
 
   const getProfileForMessage = useCallback((targetPubkey: string): NostrProfile | undefined => {
     if (cachedProfiles[targetPubkey]) {
@@ -532,6 +651,9 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const { nip04 } = await import('nostr-tools');
         encryptedContent = await nip04.encrypt(privKey, recipientPubkey, message);
       } else if (window.nostr) {
+        if (!window.nostr.nip04) {
+          throw new Error("Your Nostr extension does not support encrypted messages (NIP-04).");
+        }
         encryptedContent = await window.nostr.nip04.encrypt(recipientPubkey, message);
       } else {
         throw new Error("Neither private key nor Nostr extension available for encryption.");
@@ -561,14 +683,14 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       let signedEvent: NostrEvent;
       if (privKey) {
-        signedEvent = finalizeEvent({ ...eventTemplate, pubkey }, privKey);
+        signedEvent = finalizeEvent(eventTemplate, privKey);
       } else if (window.nostr) {
         signedEvent = await window.nostr.signEvent(eventTemplate);
       } else {
         throw new Error("Could not sign event.");
       }
 
-      await Promise.any(pool.publish(RELAYS, signedEvent));
+      await publishToAnyRelay(pool.publish(RELAYS, signedEvent));
       return signedEvent.id;
     } catch (error: any) {
       console.error("Failed to send encrypted DM:", error);
@@ -604,7 +726,7 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return null;
         }
         return await nip04.decrypt(privKey, otherPubkey, event.content);
-      } else if (window.nostr) {
+      } else if (window.nostr?.nip04) {
         return await window.nostr.nip04.decrypt(event.pubkey, event.content);
       }
       return null;
@@ -616,7 +738,7 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
 
   // New: Subscribe to incoming DMs
-  const subscribeToDMs = useCallback(async (OP_TAG: string, originalCID: string | null) => {
+  const subscribeToDMs = useCallback(async (OP_TAG: string, originalCID: string | null = null) => {
     if (!pubkey) {
       console.warn("Not logged in to Nostr, cannot subscribe to DMs.");
       return () => { }; // Return a no-op unsubscribe function
@@ -671,6 +793,10 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         connectWithFlow,
         connectWithExtension,
         generateAndConnectKeys,
+        connectWithSecretKey,
+        loginMethod,
+        connectError,
+        clearConnectError,
         updateProfile,
         fetchProfileByFlowWalletAddress,
         fetchAllProfiles,

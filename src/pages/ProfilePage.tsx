@@ -15,7 +15,10 @@ import {
     ShareIcon,
     EnvelopeIcon,
     LockClosedIcon,
-    LockOpenIcon
+    LockOpenIcon,
+    ClipboardDocumentIcon,
+    CheckIcon,
+    ExclamationTriangleIcon
 } from '@heroicons/react/24/solid';
 import { Helmet } from 'react-helmet-async';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -26,6 +29,19 @@ import DataShareRequests from '../components/profile/DataShareRequests';
 import DataSharedRequests from '../components/profile/DataSharedRequests';
 import ConnectWalletPrompt from '../components/projects/ConnectWalletPrompt';
 import SecureDataLogs from '../components/profile/SecureDataLogs';
+import InfoPopover from '../components/InfoPopover';
+import { DEFAULT_AVATAR, fallbackToDefaultAvatar, LOGIN_METHOD_LABEL, shortNpub, toNpub } from '../components/nostr/identity';
+
+type ProfileTab = 'profile' | 'nfts' | 'requests' | 'secure-logs' | 'data-shared';
+
+// One line per tab so it is clear what each one is for.
+const TAB_HINTS: Record<ProfileTab, string> = {
+    profile: 'Your public Nostr profile. Saving publishes a signed update to public relays; other Nostr apps can show it too.',
+    nfts: 'Project NFTs (logbooks) owned by your connected Flow wallet.',
+    requests: 'Researchers asking for your encrypted data. Granting re-encrypts the file for them in your browser and sends them an encrypted Nostr message.',
+    'secure-logs': 'Raw data you encrypted with Secure Mode. Files sit on IPFS, encrypted; only your key can open them.',
+    'data-shared': 'Data others shared with you, and the access requests you sent.',
+};
 
 const ProfilePage: React.FC = () => {
     usePageTitle('My Profile - KintaGen');
@@ -37,10 +53,14 @@ const ProfilePage: React.FC = () => {
         profile,
         connectWithFlow,
         updateProfile,
-        isLoading: isNostrLoading
+        isLoading: isNostrLoading,
+        connectError,
+        loginMethod,
+        openNostrLoginModal
     } = useNostr();
 
-    const [activeTab, setActiveTab] = useState<'profile' | 'nfts' | 'requests' | 'secure-logs' | 'data-shared'>('profile');
+    const [activeTab, setActiveTab] = useState<ProfileTab>('profile');
+    const [copiedNpub, setCopiedNpub] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [name, setName] = useState('');
     const [about, setAbout] = useState('');
@@ -85,23 +105,42 @@ const ProfilePage: React.FC = () => {
             setLinks(validLinks);
             setIsEditing(false);
         } catch {
-            alert('Failed to save profile.');
+            alert('Could not save your profile: no Nostr relay accepted it. Check your connection and try again.');
         } finally {
             setIsSaving(false);
         }
     };
 
-    const defaultPicture = 'https://via.placeholder.com/150/4B5563/D1D5DB?text=No+Pic';
-    const currentProfilePicture = picture || profile?.picture || defaultPicture;
+    const currentProfilePicture = picture || profile?.picture || DEFAULT_AVATAR;
+
+    const copyNpub = async () => {
+        if (!pubkey) return;
+        try {
+            await navigator.clipboard.writeText(toNpub(pubkey));
+            setCopiedNpub(true);
+            setTimeout(() => setCopiedNpub(false), 1500);
+        } catch { /* clipboard unavailable */ }
+    };
 
     if (!flowUser?.loggedIn) {
         return (
             <div className="max-w-7xl mx-auto p-4 md:p-8">
                 <div className="mb-6">
                     <h1 className="text-3xl font-extrabold gradient-text mb-1">My Profile</h1>
-                    <p className="text-gray-500 text-sm">Manage your decentralized research identity</p>
+                    <p className="text-gray-500 text-sm max-w-2xl">
+                        Your profile links your Nostr identity to your Flow wallet, so other researchers can see who owns which projects.
+                        It needs a connected Flow wallet.
+                    </p>
                 </div>
-                <div className="mt-10"><ConnectWalletPrompt /></div>
+                {pubkey && (
+                    <div className="max-w-2xl mb-6 rounded-lg border border-gray-700 bg-gray-800/60 p-4 text-sm text-gray-300">
+                        You're connected to Nostr as <span className="font-mono">{shortNpub(pubkey)}</span>
+                        {loginMethod ? ` (${LOGIN_METHOD_LABEL[loginMethod].toLowerCase()})` : ''}. That's enough for feedback,
+                        browsing profiles and requesting data. Editing a profile, Secure Mode and opening shared files use the
+                        Nostr key derived from a Flow wallet.
+                    </div>
+                )}
+                <div className="mt-6"><ConnectWalletPrompt /></div>
             </div>
         );
     }
@@ -118,10 +157,13 @@ const ProfilePage: React.FC = () => {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
                             </svg>
                         </div>
-                        <h1 className="text-2xl font-bold text-white mb-2">Initialize Identity</h1>
-                        <p className="text-gray-400 mb-7 text-sm leading-relaxed">
-                            Sign a message to generate your decentralized identity keys (Nostr).
-                            These keys are derived deterministically from your Flow wallet.
+                        <h1 className="text-2xl font-bold text-white mb-2">Create your research identity</h1>
+                        <p className="text-gray-400 mb-4 text-sm leading-relaxed">
+                            Your wallet will ask you to sign a short message. It is not a transaction and costs nothing.
+                            KintaGen turns the signature into your Nostr key, which signs your profile and encrypts your private data.
+                        </p>
+                        <p className="text-gray-500 mb-7 text-xs leading-relaxed">
+                            The key is never stored. Next time, sign again with the same wallet to get the same identity back.
                         </p>
                         <button
                             onClick={connectWithFlow}
@@ -129,7 +171,19 @@ const ProfilePage: React.FC = () => {
                             className="w-full bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold py-3 px-6 rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-900/40 transition-all"
                         >
                             {isNostrLoading ? <ArrowPathIcon className="h-5 w-5 animate-spin" /> : null}
-                            {isNostrLoading ? 'Generating Keys...' : 'Initialize Identity'}
+                            {isNostrLoading ? 'Waiting for wallet signature…' : 'Sign with my wallet'}
+                        </button>
+                        {connectError && (
+                            <p className="mt-4 flex items-start gap-2 text-left text-sm text-red-300">
+                                <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0 text-red-400" />
+                                {connectError}
+                            </p>
+                        )}
+                        <button
+                            onClick={openNostrLoginModal}
+                            className="mt-5 text-xs text-gray-500 hover:text-gray-300 underline"
+                        >
+                            Compare the ways to connect
                         </button>
                     </div>
                 </div>
@@ -153,8 +207,17 @@ const ProfilePage: React.FC = () => {
                 <div className="relative max-w-3xl mx-auto">
                     <div className="flex justify-between items-start">
                         <div>
-                            <h1 className="text-3xl font-extrabold gradient-text mb-1">My Profile</h1>
-                            <p className="text-gray-500 text-sm">Manage your decentralized research identity</p>
+                            <div className="flex items-center">
+                                <h1 className="text-3xl font-extrabold gradient-text mb-1">My Profile</h1>
+                                <InfoPopover title="Where your profile lives" align="right">
+                                    <p>Your profile is a signed Nostr message stored on public relays, not on a KintaGen server. Anyone can read it, and other Nostr apps can show it.</p>
+                                    <p>It also records your Flow wallet address, which links you to the projects you own.</p>
+                                </InfoPopover>
+                            </div>
+                            <p className="text-gray-500 text-sm">
+                                Your research identity
+                                {loginMethod && <> · signed in with {LOGIN_METHOD_LABEL[loginMethod].toLowerCase()}</>}
+                            </p>
                         </div>
                         {pubkey && (
                             <div className="flex items-center gap-3">
@@ -164,9 +227,14 @@ const ProfilePage: React.FC = () => {
                                 >
                                     <ShareIcon className="h-3.5 w-3.5" /> Share Profile
                                 </Link>
-                                <div className="hidden md:flex text-xs text-gray-500 font-mono bg-gray-900/60 border border-gray-700/60 px-3 py-1.5 rounded-lg">
-                                    {pubkey.slice(0, 8)}…{pubkey.slice(-8)}
-                                </div>
+                                <button
+                                    onClick={copyNpub}
+                                    title="Copy your public key (npub). Safe to share."
+                                    className="hidden md:flex items-center gap-1.5 text-xs text-gray-400 hover:text-white font-mono bg-gray-900/60 border border-gray-700/60 px-3 py-1.5 rounded-lg"
+                                >
+                                    {shortNpub(pubkey)}
+                                    {copiedNpub ? <CheckIcon className="h-3.5 w-3.5 text-green-400" /> : <ClipboardDocumentIcon className="h-3.5 w-3.5" />}
+                                </button>
                             </div>
                         )}
                     </div>
@@ -186,7 +254,7 @@ const ProfilePage: React.FC = () => {
                         ] as const).map(tab => (
                             <button
                                 key={tab.id}
-                                onClick={() => setActiveTab(tab.id as any)}
+                                onClick={() => setActiveTab(tab.id)}
                                 className={`flex items-center gap-1.5 whitespace-nowrap py-2 px-3 rounded-lg text-sm font-medium transition-all duration-200
                                     ${activeTab === tab.id
                                         ? 'bg-gradient-to-r from-purple-600 to-violet-600 text-white shadow-lg shadow-purple-900/30'
@@ -199,6 +267,8 @@ const ProfilePage: React.FC = () => {
                     </div>
                 </div>
 
+                <p className="-mt-3 mb-5 text-xs text-gray-500 leading-relaxed">{TAB_HINTS[activeTab]}</p>
+
                 {/* ── Profile Tab ── */}
                 {activeTab === 'profile' && (
                     <div className="bg-gray-800 p-6 md:p-8 rounded-xl shadow-card border border-gray-700/60">
@@ -209,27 +279,8 @@ const ProfilePage: React.FC = () => {
                                     src={currentProfilePicture}
                                     alt={name || 'Nostr User'}
                                     className="h-24 w-24 rounded-full object-cover border-2 border-purple-500 shadow-glow-purple"
-                                    onError={(e) => { (e.target as HTMLImageElement).src = defaultPicture; }}
+                                    onError={fallbackToDefaultAvatar}
                                 />
-                                {isEditing && (
-                                    <label className="absolute -bottom-1 -right-1 bg-purple-600 p-2 rounded-full cursor-pointer hover:bg-purple-500 transition-colors">
-                                        <PencilSquareIcon className="h-5 w-5 text-white" />
-                                        <input
-                                            type="file"
-                                            className="hidden"
-                                            accept="image/*"
-                                            onChange={(e) => {
-                                                const file = e.target.files?.[0];
-                                                if (file) {
-                                                    const reader = new FileReader();
-                                                    reader.onloadend = () => setPicture(reader.result as string);
-                                                    reader.readAsDataURL(file);
-                                                    alert('Image upload not fully implemented. Local preview only.');
-                                                }
-                                            }}
-                                        />
-                                    </label>
-                                )}
                             </div>
                             <div className="flex-1 w-full">
                                 <label className="text-xs uppercase tracking-wider text-gray-500 font-bold mb-1 block">Display Name</label>
@@ -243,6 +294,24 @@ const ProfilePage: React.FC = () => {
                                     />
                                 ) : (
                                     <h2 className="text-3xl font-bold text-white">{profile?.name || 'Anonymous User'}</h2>
+                                )}
+                                {isEditing && (
+                                    <div className="mt-4">
+                                        <label className="text-xs uppercase tracking-wider text-gray-500 font-bold mb-1 block">Picture URL</label>
+                                        <input
+                                            type="url"
+                                            value={picture}
+                                            onChange={(e) => setPicture(e.target.value)}
+                                            className="w-full bg-gray-900 p-2 rounded-lg border border-gray-600 text-sm text-gray-200 focus:ring-2 focus:ring-purple-500 outline-none font-mono"
+                                            placeholder="https://… (a link to an image, e.g. your institution photo)"
+                                        />
+                                        <p className="mt-1 text-xs text-gray-500">Nostr profiles store a link to the picture, not the image itself.</p>
+                                    </div>
+                                )}
+                                {!isEditing && !profile && (
+                                    <p className="mt-2 text-sm text-gray-500">
+                                        No profile saved yet. Click <strong className="text-gray-300">Edit Profile</strong> to add your name, bio and academic links.
+                                    </p>
                                 )}
                             </div>
                         </div>
@@ -266,7 +335,7 @@ const ProfilePage: React.FC = () => {
 
                         {/* Flow Wallet */}
                         <div className="mb-8">
-                            <label className="text-xs uppercase tracking-wider text-gray-500 font-bold mb-2 block">Flow Wallet Address</label>
+                            <label className="text-xs uppercase tracking-wider text-gray-500 font-bold mb-2 block">Linked Flow Wallet</label>
                             <div className="flex items-center gap-2">
                                 <WalletIcon className="h-5 w-5 text-green-400 flex-shrink-0" />
                                 {isEditing ? (
@@ -280,7 +349,7 @@ const ProfilePage: React.FC = () => {
                                     />
                                 ) : (
                                     <p className="text-gray-300 font-mono break-all text-sm">
-                                        {profile?.flowWalletAddress || <span className="italic text-gray-500">Not connected.</span>}
+                                        {profile?.flowWalletAddress || <span className="italic text-gray-500">Not linked yet. Saving your profile links {flowUser?.addr}.</span>}
                                     </p>
                                 )}
                             </div>
@@ -400,7 +469,7 @@ const ProfilePage: React.FC = () => {
                         {/* Nostr Info */}
                         {pubkey && privKey && (
                             <div className="mt-8">
-                                <NostrInfo pubkey={pubkey} privKey={privKey} />
+                                <NostrInfo pubkey={pubkey} privKey={privKey} derivedFromWallet={loginMethod === 'flow'} />
                             </div>
                         )}
                     </div>

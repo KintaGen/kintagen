@@ -5,6 +5,7 @@ import { useLatestNfts } from '../../flow/kintagen-nft';
 import { useFlowConfig } from '@onflow/react-sdk';
 import { Link } from 'react-router-dom';
 import { useNostr } from '../../contexts/NostrContext'; // Import useNostr
+import { ipfsUrl } from '../../utils/ipfsGateway';
 
 // This type now includes the thumbnail's IPFS CID
 interface LatestNftInfo {
@@ -52,7 +53,7 @@ const NftCard: React.FC<{ nft: LatestNftInfo }> = ({ nft }) => {
   // Helper to build a full IPFS URL from a CID
   const constructIpfsUrl = (cid: string) => {
     if (!cid) return null;
-    return `https://dweb.link/ipfs/${cid}`;
+    return `${ipfsUrl(cid)}`;
   };
 
   const imageUrl = constructIpfsUrl(nft.thumbnailCid);

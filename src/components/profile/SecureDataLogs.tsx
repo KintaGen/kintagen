@@ -13,6 +13,7 @@ import {
     ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline';
 import { CheckCircleIcon } from '@heroicons/react/24/solid';
+import { ipfsUrl } from '../../utils/ipfsGateway';
 
 const TYPE_BADGE: Record<string, { label: string; color: string }> = {
     ld50: { label: 'LD50', color: 'bg-red-500/15 text-red-400 border-red-500/25' },
@@ -178,7 +179,7 @@ const SecureDataLogs: React.FC = () => {
                                                     <LinkIcon className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
                                                     <p className="text-xs font-mono text-cyan-400 truncate flex-1">{log.ipfs_cid}</p>
                                                     <a
-                                                        href={`https://dweb.link/ipfs/${log.ipfs_cid}`}
+                                                        href={`${ipfsUrl(log.ipfs_cid)}`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="flex-shrink-0 p-1 rounded hover:bg-gray-700 text-gray-500 hover:text-indigo-400 transition-colors"

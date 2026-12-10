@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import HomePage from './pages/HomePage';
@@ -6,23 +6,24 @@ import HomePage from './pages/HomePage';
 import ProfilePage from './pages/ProfilePage';
 import MintingComponent from './pages/ProjectsPage';
 import LD50AnalysisPage from './pages/LD50AnalysisPage';
-import NMRAnalysisPage from './pages/NMRAnalysisPage';
 import GCMSAnalysisPage from './pages/GcmsAnalysisPage';
 import LogbookPage from './pages/LogbookPage';
 import CustomObservationPage from './pages/CustomObservationPage';
 import AllProfilesPage from './pages/AllProfilesPage';
 import IndividualProfilePage from './pages/IndividualProfilePage'; // NEW IMPORT
 import FeedbackPage from './pages/FeedbackPage'; // NEW IMPORT
+import HowItWorksPage from './pages/HowItWorksPage';
 
 import VerificationPage from './pages/VerificationPage'; // Assuming you placed it here
 
 import Header from './components/Header';
 import { JobProvider, useJobs } from './contexts/JobContext';
-import { NostrProvider, useNostr } from './contexts/NostrContext'; // CHANGE THIS
+import { NostrProvider } from './contexts/NostrContext';
 import NostrLoginModal from './components/NostrLoginModal';
+import KeyBackupBanner from './components/nostr/KeyBackupBanner';
 
 import GlobalJobStatusToast from './components/GlobalJobStatusToast';
-import { FlowProvider, useFlowCurrentUser } from '@onflow/react-sdk';
+import { FlowProvider } from '@onflow/react-sdk';
 
 
 const ToastManager = () => {
@@ -30,29 +31,9 @@ const ToastManager = () => {
   return <GlobalJobStatusToast jobs={jobs} />;
 };
 
-const GlobalNostrLoginModal = () => {
-  const { user: flowUser } = useFlowCurrentUser();
-  const {
-    showNostrLoginModal,
-    closeNostrLoginModal,
-    connectWithFlow,
-    connectWithExtension,
-    generateAndConnectKeys,
-    isLoading: isNostrConnecting,
-  } = useNostr();
+// The modal reads Nostr/Flow state itself; rendered once, opened via openNostrLoginModal().
+const GlobalNostrLoginModal = () => <NostrLoginModal />;
 
-  return (
-    <NostrLoginModal
-      isOpen={showNostrLoginModal}
-      onClose={closeNostrLoginModal}
-      onLoginWithFlow={connectWithFlow}
-      onLoginWithExtension={connectWithExtension}
-      onGenerateNewKeys={generateAndConnectKeys}
-      isConnecting={isNostrConnecting}
-      flowUserLoggedIn={flowUser?.loggedIn || false}
-    />
-  );
-};
 const accountProofResolver = async () => {
   const nonce = "75f8587e5bd5f9dcc9909d0dae1f0ac5814458b2ae129620502cb936fde7120a"; // Example 32-byte hex
   // OR generate random: 
@@ -160,6 +141,7 @@ const App: React.FC = () => {
 
                 {/* 6. Make the main content margin responsive */}
                 <main className="flex-1 p-4 md:p-8">
+                  <KeyBackupBanner />
                   <Routes>
                     {/* ... your routes ... */}
                     <Route path="/" element={<HomePage />} />
@@ -169,7 +151,6 @@ const App: React.FC = () => {
                     <Route path="/profiles" element={<AllProfilesPage />} />
                     <Route path="/profile/:pubkey" element={<IndividualProfilePage />} />
                     <Route path="/analysis" element={<LD50AnalysisPage />} />
-                    <Route path="/analysis-nmr" element={<NMRAnalysisPage />} />
                     <Route path="/analysis-xcms" element={<GCMSAnalysisPage />} />
                     <Route path="/custom" element={<CustomObservationPage />} />
                     <Route path="/feedback" element={<FeedbackPage />} />
@@ -177,6 +158,7 @@ const App: React.FC = () => {
                     <Route path="/logbook/:ownerAddress/:nftId" element={<LogbookPage />} />
 
                     <Route path="/verify" element={<VerificationPage />} />
+                    <Route path="/how-it-works" element={<HowItWorksPage />} />
 
                   </Routes>
                 </main>

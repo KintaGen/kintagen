@@ -10,6 +10,8 @@ import ProjectDetail from '../components/projects/ProjectDetail';
 import ProjectGrid from '../components/projects/ProjectGrid';
 import ConnectWalletPrompt from '../components/projects/ConnectWalletPrompt';
 import CreateProjectForm from '../components/projects/CreateProjectForm';
+import PageHeader from '../components/PageHeader';
+import InfoPopover from '../components/InfoPopover';
 
 const ProjectsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'my' | 'all'>('my');
@@ -55,10 +57,17 @@ const ProjectsPage: React.FC = () => {
       </Helmet>
       <div className="max-w-7xl mx-auto p-4 md:p-8">
         {/* Page header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-extrabold gradient-text mb-1">Projects</h1>
-          <p className="text-gray-500 text-sm">Create and manage your on-chain research logbooks</p>
-        </div>
+        <PageHeader
+          title="Projects"
+          subtitle="Each project is a logbook on the Flow blockchain. Open one to see its full, permanent history."
+          info={
+            <InfoPopover title="Projects and logbooks" align="right">
+              <p>A project is an NFT on Flow (testnet). Analyses and observations you log are appended to it as entries that cannot be changed.</p>
+              <p>Entries point to result files on IPFS and include the input data's hash, so anyone can check them later.</p>
+              <p>Everyone can browse projects. Creating one or adding entries needs a Flow wallet.</p>
+            </InfoPopover>
+          }
+        />
 
         {user?.loggedIn ? (
           <CreateProjectForm onMintSuccess={refetchProjects} />
@@ -89,7 +98,7 @@ const ProjectsPage: React.FC = () => {
               </div>
 
               {activeTab === 'my' && (
-                <ProjectGrid projects={myProjects} isLoading={isLoadingAllProjects} onCardClick={openProjectModal} emptyMessage="You haven't minted any projects yet." />
+                <ProjectGrid projects={myProjects} isLoading={isLoadingAllProjects} onCardClick={openProjectModal} emptyMessage="You haven't created any projects with this wallet yet. Use the form above to mint your first logbook." />
               )}
               {activeTab === 'all' && (
                 <ProjectGrid projects={allProjects} isLoading={isLoadingAllProjects} onCardClick={openProjectModal} />

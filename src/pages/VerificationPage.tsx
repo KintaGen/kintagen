@@ -12,6 +12,8 @@ import {
 import clsx from 'clsx';
 
 import { generateDataHash } from '../utils/hash';
+import PageHeader from '../components/PageHeader';
+import InfoPopover from '../components/InfoPopover';
 import { type AnalysisMetadata, type AnalysisType, type VerificationStatus } from '../types';
 
 interface VerificationResult {
@@ -66,7 +68,6 @@ export default function VerificationPage() {
         // --- Automatically determine analysis type from metadata ---
         const agent = parsedJson.analysis_agent.toLowerCase();
         if (agent.includes('ld50')) setAnalysisType('ld50');
-        else if (agent.includes('nmr')) setAnalysisType('nmr');
         else if (agent.includes('gc-ms')) setAnalysisType('gcms');
         else setAnalysisType('unknown');
 
@@ -88,8 +89,12 @@ export default function VerificationPage() {
   };
 
   const handleVerify = useCallback(async () => {
-    if (!metadata || !inputFile || analysisType === 'unknown') {
-      setError('A valid metadata file and an input data file must be provided.');
+    if (!metadata || !inputFile) {
+      setError('Select a metadata.json file and the input data file first.');
+      return;
+    }
+    if (analysisType === 'unknown') {
+      setError('This metadata.json is not from an LD50 or GC-MS analysis, so its input cannot be checked here.');
       return;
     }
     setIsLoading(true);
@@ -104,7 +109,7 @@ export default function VerificationPage() {
             const fileText = await inputFile.text();
             calculatedHash = await generateDataHash(fileText);
         } 
-        // Case 2: NMR and GCMS use a hash of the raw FILE BUFFER.
+        // Case 2: GC-MS uses a hash of the raw FILE BUFFER.
         else {
             const fileBuffer = await inputFile.arrayBuffer();
             calculatedHash = await generateDataHash(fileBuffer);
@@ -131,7 +136,7 @@ export default function VerificationPage() {
     const isSuccess = result.status === 'success';
 
     return (
-        <div className={clsx("mt-6 bg-white shadow-md rounded-lg border-l-4 p-6", {
+        <div className={clsx("mt-6 bg-gray-800 shadow-md rounded-lg border border-gray-700 border-l-4 p-6", {
             'border-green-500': isSuccess,
             'border-red-500': !isSuccess,
         })}>
@@ -142,24 +147,24 @@ export default function VerificationPage() {
                 }
                 <div>
                     <h2 className={clsx("text-xl font-bold", {
-                        'text-green-700': isSuccess,
-                        'text-red-700': !isSuccess,
+                        'text-green-300': isSuccess,
+                        'text-red-300': !isSuccess,
                     })}>
                         {isSuccess ? 'Verification Successful' : 'Verification Failed: Hash Mismatch'}
                     </h2>
-                    <p className="text-gray-600">The provided file <strong>{result.filename}</strong> {isSuccess ? 'matches' : 'does not match'} the expected hash.</p>
+                    <p className="text-gray-400">The provided file <strong>{result.filename}</strong> {isSuccess ? 'matches' : 'does not match'} the expected hash.</p>
                 </div>
             </div>
             <div className="mt-4 space-y-2 text-sm">
                 <div className="flex flex-col">
                     <span className="font-semibold text-gray-500">Expected Hash:</span>
-                    <span className="font-mono text-gray-800 break-all">{result.expectedHash}</span>
+                    <span className="font-mono text-gray-300 break-all">{result.expectedHash}</span>
                 </div>
                 <div className="flex flex-col">
                     <span className="font-semibold text-gray-500">Calculated Hash:</span>
                     <span className={clsx("font-mono break-all", {
-                        'text-green-600': isSuccess,
-                        'text-red-600': !isSuccess,
+                        'text-green-400': isSuccess,
+                        'text-red-400': !isSuccess,
                     })}>{result.calculatedHash}</span>
                 </div>
             </div>
@@ -177,47 +182,54 @@ export default function VerificationPage() {
         <meta property="og:description" content="Verify the integrity of your analysis input data by comparing calculated hashes with recorded metadata." />
       </Helmet>
       <div className="max-w-4xl mx-auto flex flex-col gap-6 p-4 md:p-8">
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">Input Data Verification</h1>
-        <button
-          onClick={handleReset}
-          className="flex items-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg text-sm transition-colors"
-        >
-          <ArrowPathIcon className="h-4 w-4" />
-          Start Over
-        </button>
-      </div>
-      <p className="text-gray-600">
-        Verify the authenticity of an original input data file by comparing its cryptographic hash against the one recorded in a trusted `metadata.json` report.
-      </p>
-      
+        <PageHeader
+          className="mb-0"
+          title="Verify Input Data"
+          subtitle="Check that a data file is exactly the one a logged result was computed from. Everything runs in your browser; no file is uploaded."
+          info={
+            <InfoPopover title="How verification works" align="center">
+              <p>Every logged LD50 or GC-MS result includes a metadata.json with the SHA-256 hash of its input file. The same hash appears in the project's on-chain log entry.</p>
+              <p>This page re-computes the hash of the file you select and compares it. A match proves the file is byte-for-byte the one that was analysed.</p>
+              <p>Get metadata.json by downloading a result artifact, or from the result bundle on IPFS linked in the project logbook.</p>
+            </InfoPopover>
+          }
+          actions={
+            <button
+              onClick={handleReset}
+              className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold py-2 px-4 rounded-lg text-sm transition-colors"
+            >
+              <ArrowPathIcon className="h-4 w-4" />
+              Start Over
+            </button>
+          }
+        />
       <div className="grid md:grid-cols-2 gap-6">
-        <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200 flex flex-col">
-            <h3 className="text-xl font-semibold text-gray-700 mb-4">Step 1: Upload Metadata</h3>
-            <p className="text-gray-600 text-sm mb-4">Select the `metadata.json` file from a downloaded artifact.</p>
+        <div className="bg-gray-800 p-6 rounded-lg shadow-md border border-gray-700 flex flex-col">
+            <h3 className="text-xl font-semibold text-white mb-4">Step 1: Upload Metadata</h3>
+            <p className="text-gray-400 text-sm mb-4">Select the `metadata.json` file from a downloaded artifact.</p>
             <div className="mt-auto">
-                <label htmlFor="metadata-input" className="cursor-pointer inline-flex items-center gap-2 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 border border-gray-300 rounded-lg shadow-sm">
+                <label htmlFor="metadata-input" className="cursor-pointer inline-flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-4 border border-gray-600 rounded-lg shadow-sm">
                     <DocumentTextIcon className="h-5 w-5" /> Select Metadata
                 </label>
                 <input id="metadata-input" type="file" accept=".json" onChange={handleMetadataUpload} className="hidden" />
                 {metadata && (
-                    <div className="text-green-600 font-semibold mt-3 flex flex-col gap-1 text-sm">
+                    <div className="text-green-400 font-semibold mt-3 flex flex-col gap-1 text-sm">
                         <p className="flex items-center gap-2"><CheckCircleIcon className="h-5 w-5" /> Metadata Loaded</p>
-                        <p className="text-gray-500 font-normal ml-7">Type Detected: <span className="font-semibold uppercase text-blue-600">{analysisType}</span></p>
+                        <p className="text-gray-500 font-normal ml-7">Type Detected: <span className="font-semibold uppercase text-blue-300">{analysisType}</span></p>
                     </div>
                 )}
             </div>
         </div>
         
-        <div className={clsx("bg-white p-6 rounded-lg shadow-md border border-gray-200 flex flex-col transition-opacity", { 'opacity-50': !metadata })}>
-            <h3 className="text-xl font-semibold text-gray-700 mb-4">Step 2: Upload Input Data</h3>
-            <p className="text-gray-600 text-sm mb-4">Select the original data file (e.g., `.csv`, `.zip`, `.mzML`) that was analyzed.</p>
+        <div className={clsx("bg-gray-800 p-6 rounded-lg shadow-md border border-gray-700 flex flex-col transition-opacity", { 'opacity-50': !metadata })}>
+            <h3 className="text-xl font-semibold text-white mb-4">Step 2: Upload Input Data</h3>
+            <p className="text-gray-400 text-sm mb-4">Select the original data file (e.g., `.csv`, `.zip`, `.mzML`) that was analyzed.</p>
             <div className="mt-auto">
-                <label htmlFor="data-input" className={clsx("cursor-pointer inline-flex items-center gap-2 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 border border-gray-300 rounded-lg shadow-sm", { 'cursor-not-allowed': !metadata })}>
+                <label htmlFor="data-input" className={clsx("cursor-pointer inline-flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold py-2 px-4 border border-gray-600 rounded-lg shadow-sm", { 'cursor-not-allowed': !metadata })}>
                     <ArrowUpTrayIcon className="h-5 w-5" /> Select Input File
                 </label>
                 <input id="data-input" type="file" onChange={handleInputFileUpload} className="hidden" disabled={!metadata} />
-                {inputFile && <p className="text-blue-600 font-semibold mt-3 flex items-center gap-2 text-sm"><CheckCircleIcon className="h-5 w-5 text-blue-500" /> Selected: {inputFile.name}</p>}
+                {inputFile && <p className="text-blue-300 font-semibold mt-3 flex items-center gap-2 text-sm"><CheckCircleIcon className="h-5 w-5 text-blue-400" /> Selected: {inputFile.name}</p>}
             </div>
         </div>
       </div>
@@ -226,14 +238,14 @@ export default function VerificationPage() {
         <button
           onClick={handleVerify}
           disabled={isLoading || !metadata || !inputFile}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-colors duration-200 disabled:bg-blue-300 disabled:cursor-not-allowed flex items-center gap-3"
+          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-colors duration-200 disabled:bg-blue-900 disabled:text-blue-300 disabled:cursor-not-allowed flex items-center gap-3"
         >
           <ShieldCheckIcon className="h-6 w-6" />
           {isLoading ? 'Verifying...' : 'Verify Input File'}
         </button>
       </div>
 
-      {error && <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg" role="alert">
+      {error && <div className="bg-red-900/40 border border-red-700 text-red-200 px-4 py-3 rounded-lg" role="alert">
         <strong className="font-bold">Error: </strong>
         <span>{error}</span>
       </div>}

@@ -9,6 +9,7 @@ import JSZip from 'jszip';
 import { ProvenanceAndDownload } from '../ProvenanceAndDownload';
 import { generateDataHash } from '../../../utils/hash';
 import { type DisplayJob } from '../../../types';
+import { ipfsUrl } from '../../../utils/ipfsGateway';
 
 type ResultsDisplayJob = Pick<DisplayJob, 'projectId' | 'state' | 'returnvalue' | 'logData' | 'inputDataHash'>;
 
@@ -44,7 +45,7 @@ export const CustomObservationDisplay: React.FC<CustomObservationDisplayProps> =
         setFetchError(null);
         try {
           // 1. Fetch Zip
-          const response = await fetch(`https://scarlet-additional-rabbit-987.mypinata.cloud/ipfs/${job.logData.ipfsHash}`);
+          const response = await fetch(`${ipfsUrl(job.logData.ipfsHash)}`);
           if (!response.ok) throw new Error(`Failed to fetch from IPFS (status: ${response.status})`);
           
           const zipBlob = await response.blob();

@@ -15,7 +15,7 @@ export interface SecureDataMeta {
     nostr_pubkey: string;
     encryption_algo: string;
     storage_type: string;
-    type?: 'ld50' | 'nmr' | 'gcms';
+    type?: 'ld50' | 'gcms';
     project?: string;
     nft_id?: string;
     timestamp?: string;
@@ -24,7 +24,7 @@ export interface SecureDataMeta {
 
 export interface StoredSecureData {
     [inputHash: string]: {
-        type: 'ld50' | 'nmr' | 'gcms';
+        type: 'ld50' | 'gcms';
         project: string;
         nft_id: string;
         ipfs_cid: string;
@@ -46,7 +46,7 @@ export const useSecureLog = (hasInputData: boolean) => {
         dataBuffer: ArrayBuffer,
         inputHash: string,
         project: { name: string; nft_id: string },
-        dataType: 'ld50' | 'nmr' | 'gcms'
+        dataType: 'ld50' | 'gcms'
     ): Promise<SecureDataMeta | null> => {
 
         if (!includeSecureData || !hasInputData) return null;

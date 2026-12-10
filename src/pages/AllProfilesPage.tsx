@@ -5,6 +5,8 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useNostr, type NostrProfile } from '../contexts/NostrContext'; // Import useNostr and NostrProfile type
 
 import ProfileCard from '../components/profiles/ProfileCard'; // Import the new ProfileCard
+import PageHeader from '../components/PageHeader';
+import InfoPopover from '../components/InfoPopover';
 
 const AllProfilesPage: React.FC = () => {
   usePageTitle('All KintaGen Profiles - Nostr');
@@ -59,7 +61,16 @@ const AllProfilesPage: React.FC = () => {
         <meta name="description" content="Discover all KintaGen users and their Nostr profiles linked to Flow wallets." />
       </Helmet>
       <div className="max-w-7xl mx-auto p-4 md:p-8">
-        <h1 className="text-3xl font-bold mb-8">All KintaGen Profiles</h1>
+        <PageHeader
+          title="Researcher Profiles"
+          subtitle="Public Nostr profiles of people using KintaGen. Open one to see their links and the projects owned by their Flow wallet."
+          info={
+            <InfoPopover title="Where these profiles come from" align="right">
+              <p>KintaGen asks public Nostr relays for profiles tagged as KintaGen profiles. Nothing here is stored by KintaGen itself.</p>
+              <p>A profile can list a Flow wallet address; that is how projects are linked to people.</p>
+            </InfoPopover>
+          }
+        />
 
         {isLoading && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -68,14 +79,15 @@ const AllProfilesPage: React.FC = () => {
         )}
 
         {!isLoading && error && (
-          <div className="text-center text-red-400 bg-red-900/50 p-4 rounded-lg">
-            Error loading profiles: {error.message}
+          <div className="text-center text-red-300 bg-red-900/40 border border-red-800/50 p-4 rounded-lg">
+            Could not load profiles from the Nostr relays: {error.message}. They may be slow or unreachable; try reloading.
           </div>
         )}
 
         {!isLoading && !error && profiles.length === 0 && (
           <div className="text-center text-gray-400 bg-gray-800/50 p-6 rounded-lg">
-            No KintaGen Nostr profiles found yet. Be the first to create one!
+            <p>No profiles found. Either nobody has saved one yet, or the relays did not answer.</p>
+            <p className="text-sm text-gray-500 mt-1">Create yours in My Profile (needs a Flow wallet).</p>
           </div>
         )}
 

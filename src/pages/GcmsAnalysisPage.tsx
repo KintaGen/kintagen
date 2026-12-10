@@ -43,6 +43,9 @@ const GCMSAnalysisPage: React.FC = () => {
 
   // GCMS Specific: Multiple Files
   const [mzmlFiles, setMzmlFiles] = useState<File[]>([]);
+  // Worker settings (noise threshold in % of max TIC; library identification on/off)
+  const [noiseThreshold, setNoiseThreshold] = useState<string>('2.5');
+  const [identify, setIdentify] = useState<boolean>(true);
 
   // 3. Status Flags
   const [isAnalysisRunning, setIsAnalysisRunning] = useState(false);
@@ -86,10 +89,16 @@ const GCMSAnalysisPage: React.FC = () => {
 
   const handleRunAnalysis = async () => {
     if (mzmlFiles.length === 0) { setPageError("Please select at least one mzML file to analyze."); return; }
+    const noisePercent = Number.parseFloat(noiseThreshold);
+    if (!Number.isFinite(noisePercent) || noisePercent < 0.1 || noisePercent > 50) {
+      setPageError("The noise threshold must be between 0.1 and 50 (% of max TIC).");
+      return;
+    }
 
     setPageError(null);
     setViewedJob(null);
     setIsAnalysisRunning(true);
+    const tempId = `temp_job_${Date.now()}`;
 
     try {
       const isDemo = !selectedProjectId || selectedProjectId === DEMO_PROJECT_ID;
@@ -108,15 +117,17 @@ const GCMSAnalysisPage: React.FC = () => {
         ? `GC-MS analysis of ${mzmlFiles[0].name}`
         : `GC-MS comparison (${mzmlFiles.length} files)`;
 
-      const tempId = `temp_job_${Date.now()}`;
-
 
       const newJob: Job = { id: tempId, kind: 'gcms', label: jobLabel, projectId: selectedProjectId || DEMO_PROJECT_ID, createdAt: Date.now(), state: 'waiting', inputDataHash: inputDataHash };
       setJobs(prev => [newJob, ...prev]);
 
-      // Upload files
+      // Upload files (.mzML.gz would otherwise get a gzip content type the token does not allow)
       const uploadPromises = mzmlFiles.map(file =>
-        upload(file.name, file, { access: 'public', handleUploadUrl: '/api/jobs/upload-token' })
+        upload(file.name, file, {
+          access: 'public',
+          handleUploadUrl: '/api/jobs/upload-token',
+          contentType: 'application/octet-stream',
+        })
       );
       const uploadResults = await Promise.all(uploadPromises);
 
@@ -130,7 +141,9 @@ const GCMSAnalysisPage: React.FC = () => {
           fileUrl: fileUrls,
           originalFilename: originalFilenames,
           analysisType: 'xcms',
-          inputDataHash: inputDataHash
+          inputDataHash: inputDataHash,
+          noiseThresholdPercent: noisePercent,
+          identify,
         })
       });
 
@@ -139,7 +152,7 @@ const GCMSAnalysisPage: React.FC = () => {
       setJobs(prevJobs => prevJobs.map(j => j.id === tempId ? { ...j, id: result.jobId, state: 'processing' } : j));
 
     } catch (e: any) {
-      setJobs(prevJobs => prevJobs.map(j => (j.id && j.label.includes(mzmlFiles[0]?.name || 'GC-MS') ? { ...j, state: 'failed', failedReason: e.message } : j)));
+      setJobs(prevJobs => prevJobs.map(j => (j.id === tempId ? { ...j, state: 'failed', failedReason: e.message } : j)));
       setPageError(`Analysis failed: ${e.message}`);
     } finally {
       setIsAnalysisRunning(false);
@@ -162,24 +175,32 @@ const GCMSAnalysisPage: React.FC = () => {
         // Results
         const [
           quantitative_report, top_spectra_data, raw_chromatogram_data,
-          smoothed_chromatogram_data, integrated_peaks_details, library_matches
+          smoothed_chromatogram_data, integrated_peaks_details, library_matches,
+          fullResults
         ] = await Promise.all([
           readZipJson(zip, "quantitative_report.json"),
           readZipJson(zip, "top_spectra_data.json"),
           readZipJson(zip, "raw_chromatogram.json"),
           readZipJson(zip, "smoothed_chromatogram.json"),
           readZipJson(zip, "integrated_peaks.json"),
-          readZipJson(zip, "library_matches.json")
+          readZipJson(zip, "library_matches.json"),
+          // Full worker output (logged since the Python worker); older artifacts lack it.
+          readZipJson(zip, "gcms_results.json").catch(() => undefined)
         ]);
+
+        const reducedResults = {
+          quantitative_report, top_spectra_data, raw_chromatogram_data,
+          smoothed_chromatogram_data, integrated_peaks_details, library_matches
+        };
+        const results = fullResults && typeof fullResults === 'object' && !Array.isArray(fullResults)
+          ? { ...reducedResults, ...fullResults }
+          : reducedResults;
 
         setViewedJob({
           ...job,
           metadata,
           returnvalue: {
-            results: {
-              quantitative_report, top_spectra_data, raw_chromatogram_data,
-              smoothed_chromatogram_data, integrated_peaks_details, library_matches
-            },
+            results,
             status: 'success',
             secureDataInfo
           }
@@ -267,10 +288,12 @@ const GCMSAnalysisPage: React.FC = () => {
           await addAndHash("smoothed_chromatogram.json", results.smoothed_chromatogram_data);
           await addAndHash("integrated_peaks.json", results.integrated_peaks_details);
           await addAndHash("library_matches.json", results.library_matches);
+          // The complete worker output (samples, baselines, matches, comparison) for the full view.
+          await addAndHash("gcms_results.json", results);
 
           const metadata = {
-            schema_version: "1.0.0",
-            analysis_agent: "KintaGen GC-MS Agent v1.0",
+            schema_version: "1.1.0",
+            analysis_agent: "KintaGen GC-MS Agent v2.0 (Python worker)",
             timestamp_utc: new Date().toISOString(),
             input_data_hash_sha256: inputHash,
             secure_data: secureDataMeta,
@@ -287,6 +310,7 @@ const GCMSAnalysisPage: React.FC = () => {
           addJsonToZip("smoothed_chromatogram.json", results.smoothed_chromatogram_data);
           addJsonToZip("integrated_peaks.json", results.integrated_peaks_details);
           addJsonToZip("library_matches.json", results.library_matches);
+          addJsonToZip("gcms_results.json", results);
 
           const zipFile = new File([await zip.generateAsync({ type: 'blob' })], `artifact.zip`);
           const cid = await uploadFile(zipFile);
@@ -325,11 +349,14 @@ const GCMSAnalysisPage: React.FC = () => {
     <>
       <Helmet>
         <title>GC-MS Feature Analysis - KintaGen</title>
-        <meta name="description" content="Perform GC-MS feature detection and quantification from mzML files." />
+        <meta name="description" content="GC-MS peak detection, integration, library identification and sample comparison from mzML files." />
       </Helmet>
       <div className="max-w-6xl mx-auto p-4 md:p-8">
         <h1 className="text-3xl font-bold mb-4">GC-MS Feature Analysis</h1>
-        <p className="text-gray-400 mb-8">Select a project and upload mzML files (1 or 2) to perform feature detection and alignment.</p>
+        <p className="text-gray-400 mb-8">
+          Upload one or more GC-MS runs to detect and integrate peaks, identify compounds and, with 2+ files, compare samples.
+          Results can be logged to your project on Flow.
+        </p>
 
         {/* Secure Banner */}
         <SecureModeBanner
@@ -350,6 +377,10 @@ const GCMSAnalysisPage: React.FC = () => {
           isAnalysisRunning={isAnalysisRunning}
           onFilesSelected={setMzmlFiles}
           selectedFileNames={mzmlFiles.map(f => f.name)}
+          noiseThreshold={noiseThreshold}
+          onNoiseThresholdChange={setNoiseThreshold}
+          identify={identify}
+          onIdentifyChange={setIdentify}
         />
 
         {(pageError || txError) && (
@@ -383,7 +414,7 @@ const GCMSAnalysisPage: React.FC = () => {
         txId={dialogTxId || undefined}
         onSuccess={async () => {
           await refetchProjects();
-          const justLoggedJob = jobs.find(j => j.id === jobIdBeingLogged);
+          const justLoggedJob = displayJobs.find(j => j.id === jobIdBeingLogged);
           if (justLoggedJob) {
             setViewedJob({ ...justLoggedJob, state: 'logged', returnvalue: justLoggedJob.returnvalue });
             window.scrollTo({ top: 0, behavior: 'smooth' });

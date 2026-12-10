@@ -67,7 +67,7 @@ export interface ChatSession {
 // Analysis Types
 // ============================================================================
 
-export type AnalysisType = 'ld50' | 'nmr' | 'gcms' | 'differential' | 'profiling' | 'unknown';
+export type AnalysisType = 'ld50' | 'gcms' | 'differential' | 'profiling' | 'unknown';
 
 export type VerificationStatus = 'success' | 'failure';
 

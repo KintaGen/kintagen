@@ -3,6 +3,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { UserCircleIcon, LinkIcon, ArrowTopRightOnSquareIcon, WalletIcon } from '@heroicons/react/24/solid'; // Added WalletIcon
 import type { NostrProfile } from '../../contexts/NostrContext'; // Import NostrProfile
+import { DEFAULT_AVATAR, fallbackToDefaultAvatar } from '../nostr/identity';
 
 interface ProfileCardProps {
   profile: NostrProfile;
@@ -10,7 +11,7 @@ interface ProfileCardProps {
 }
 
 const ProfileCard: React.FC<ProfileCardProps> = ({ profile, onClick }) => {
-  const defaultPicture = "https://via.placeholder.com/150/4B5563/D1D5DB?text=No+Pic"; // A gray placeholder
+  const defaultPicture = DEFAULT_AVATAR;
   const profilePicture = profile.picture || defaultPicture;
   // const shortPubkey = profile.pubkey ? `${profile.pubkey.substring(0, 8)}...${profile.pubkey.substring(profile.pubkey.length - 4)}` : 'N/A'; // No longer directly used in display
 
@@ -25,7 +26,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ profile, onClick }) => {
               src={profilePicture} 
               alt={profile.name || "Nostr User"} 
               className="w-24 h-24 rounded-full object-cover border-2 border-purple-500 group-hover:scale-110 transition-transform duration-300" 
-              onError={(e) => { (e.target as HTMLImageElement).src = defaultPicture; }} // Fallback on error
+              onError={fallbackToDefaultAvatar}
             />
           ) : (
             <UserCircleIcon className="w-24 h-24 text-gray-500" />

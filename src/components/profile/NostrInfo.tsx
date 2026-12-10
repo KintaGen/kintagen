@@ -13,9 +13,11 @@ import {
 interface NostrInfoProps {
     pubkey: string;          // Hex Public Key
     privKey: Uint8Array;     // Raw Private Key
+    /** True when the key was derived from the Flow wallet signature. */
+    derivedFromWallet?: boolean;
 }
 
-const NostrInfo: React.FC<NostrInfoProps> = ({ pubkey, privKey }) => {
+const NostrInfo: React.FC<NostrInfoProps> = ({ pubkey, privKey, derivedFromWallet = false }) => {
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [showSecret, setShowSecret] = useState(false);
     const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -49,8 +51,9 @@ const NostrInfo: React.FC<NostrInfoProps> = ({ pubkey, privKey }) => {
                     <div>
                         <h3 className="text-lg font-bold text-white mb-2">Powered by Nostr Protocol</h3>
                         <p className="text-gray-300 text-sm mb-4 leading-relaxed">
-                            Your profile isn't stored on our servers. It lives on the <strong>Nostr</strong> network—a censorship-resistant, open protocol. 
-                            This means you own your data, and you can use this same identity on hundreds of other apps.
+                            Your profile isn't stored on a KintaGen server. It is a signed message on public <strong>Nostr</strong> relays,
+                            so you control it and can use the same identity in other Nostr apps. The same key encrypts your Secure Mode data
+                            and signs your data-sharing messages.
                         </p>
                         <a 
                             href="https://nostr.com/" 
@@ -125,9 +128,11 @@ const NostrInfo: React.FC<NostrInfoProps> = ({ pubkey, privKey }) => {
                         
                         <div className="bg-red-900/20 border border-red-900/50 p-4 rounded-lg mb-4">
                             <p className="text-red-300 text-xs mb-3">
-                                <strong>Warning:</strong> This key controls your account. If you lose it, you lose access. 
-                                If you share it, others can impersonate you. 
-                                You can use this key to log in to other Nostr clients (like Damus, Snort, or Primal).
+                                <strong>Warning:</strong> This key controls your identity and can decrypt your Secure Mode data.
+                                If you share it, others can impersonate you and read that data.
+                                {derivedFromWallet
+                                    ? ' It is derived from your Flow wallet, so you can always recreate it by signing in with the same wallet; you only need to copy it to use this identity in other Nostr apps (Damus, Snort, Primal…).'
+                                    : ' KintaGen does not store it: if you lose it, you lose this identity. You can also use it to log in to other Nostr apps (Damus, Snort, Primal…).'}
                             </p>
                             
                             <div className="flex gap-2 items-center">

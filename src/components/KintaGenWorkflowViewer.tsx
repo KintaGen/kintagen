@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import * as fcl from "@onflow/fcl";
+import { ipfsUrl } from '../utils/ipfsGateway';
 
 // The Cadence script is now part of the component that uses it.
 const getWorkflowStoryScript = `
@@ -82,7 +83,7 @@ function KintaGenWorkflowViewer({ nftId, ownerAddress }) {
             <p><strong>Agent:</strong> {step.agent}</p>
             <p>
               <strong>Result CID:</strong> 
-              <a href={`https://{step.resultCID}.ipfs.filcdn.io/`} target="_blank" rel="noopener noreferrer" className="cid-link">
+              <a href={`${ipfsUrl(step.resultCID)}`} target="_blank" rel="noopener noreferrer" className="cid-link">
                 <span className="cid">{step.resultCID}</span>
               </a>
             </p>

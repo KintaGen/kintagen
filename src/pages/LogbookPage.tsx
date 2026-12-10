@@ -13,6 +13,8 @@ import { LogbookMapDisplay } from '../components/LogbookMapDisplay';
 // NEW IMPORTS FOR PROFILE CARD AND SECURE DATA DISPLAY
 import ProfileCard from '../components/profiles/ProfileCard';
 import { useNostr, type NostrProfile } from '../contexts/NostrContext';
+import { ipfsUrl } from '../utils/ipfsGateway';
+import InfoPopover from '../components/InfoPopover';
 
 const LogbookPage = () => {
   const { ownerAddress, nftId } = useParams();
@@ -136,7 +138,14 @@ const LogbookPage = () => {
           </div>
         )}
 
-        <h3 className="text-2xl font-semibold text-white mb-4 mt-8">On-Chain Logbook</h3> {/* Added mt-8 */}
+        <div className="flex items-center mb-1 mt-8">
+          <h3 className="text-2xl font-semibold text-white">On-Chain Logbook</h3>
+          <InfoPopover title="Reading this logbook" align="right">
+            <p>Each card is an entry stored in this project's NFT on the Flow blockchain, oldest first. Entries cannot be edited or removed.</p>
+            <p>Entries point to files on IPFS (results, photos, metadata.json with SHA-256 hashes). To check an input file against a result, download its metadata.json and use the Verify page.</p>
+          </InfoPopover>
+        </div>
+        <p className="text-sm text-gray-500 mb-4">Public, append-only history of this project. Anyone can read it.</p>
 
         <div className="space-y-8">
           {story.map((step, index) => {
@@ -146,7 +155,7 @@ const LogbookPage = () => {
               return (
                 <div key={index} className="bg-gray-800 rounded-lg shadow-xl overflow-hidden border border-gray-700">
                   <img
-                    src={`https://dweb.link/ipfs/${step.ipfsHash}`}
+                    src={`${ipfsUrl(step.ipfsHash)}`}
                     alt={step.title}
                     className="w-full h-auto max-h-80 object-cover"
                   />

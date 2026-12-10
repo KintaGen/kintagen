@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Circle } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapIcon } from '@heroicons/react/24/solid';
+import { ipfsUrl } from '../utils/ipfsGateway';
 
 export const LogbookMapDisplay = ({ ipfsHash }) => {
     const [locationData, setLocationData] = useState(null);
@@ -13,7 +14,7 @@ export const LogbookMapDisplay = ({ ipfsHash }) => {
         const fetchAndParseLocation = async () => {
             try {
                 // We must fetch the main artifact ZIP first to find the location file
-                const zipGatewayUrl = `https://dweb.link/ipfs/${ipfsHash}`;
+                const zipGatewayUrl = `${ipfsUrl(ipfsHash)}`;
                 const zipResponse = await fetch(zipGatewayUrl);
                 if (!zipResponse.ok) throw new Error("Could not fetch main artifact ZIP.");
 

@@ -16,6 +16,8 @@ import { AnalysisJobsList } from '../components/analysis/AnalysisJobsList';
 import { type DisplayJob } from '../types';
 import { CustomObservationDisplay } from '../components/analysis/custom/CustomObservationDisplay'; 
 import { MapInput } from '../components/MapInput'; // 1. IMPORT THE MAP COMPONENT
+import PageHeader from '../components/PageHeader';
+import InfoPopover from '../components/InfoPopover';
 
 export const DEMO_PROJECT_ID = 'demo-project';
 
@@ -231,8 +233,16 @@ const CustomObservationPage: React.FC = () => {
       </Helmet>
       
       <div className="max-w-5xl mx-auto p-4 md:p-8">
-        <h1 className="text-3xl font-bold mb-2">Field Observations</h1>
-        <p className="text-gray-400 mb-8">Upload photos, custom attributes, and location data to your project's on-chain history.</p>
+        <PageHeader
+          title="Field Observations"
+          subtitle="Record a photo, custom attributes and a location as a permanent entry in one of your projects. Needs a connected Flow wallet."
+          info={
+            <InfoPopover title="Where an observation goes" align="center">
+              <p>The photo, your attributes and the location are bundled with a metadata.json listing their SHA-256 hashes, and the bundle is uploaded to IPFS.</p>
+              <p>Your wallet then signs a transaction that adds an entry pointing to that bundle to the project's Flow logbook. Entries are public and cannot be edited later.</p>
+            </InfoPopover>
+          }
+        />
 
         {/* --- 1. UPLOAD FORM --- */}
         <div className="bg-gray-800 border border-gray-700 rounded-lg p-6 mb-8 shadow-xl">

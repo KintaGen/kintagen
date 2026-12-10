@@ -4,6 +4,7 @@ import { useIonicStorage } from '../../hooks/useIonicStorage';
 import { useLighthouse } from '../../hooks/useLighthouse';
 import { getMintNftTransaction } from '../../flow/cadence';
 import { SparklesIcon, PhotoIcon, ArrowUpOnSquareIcon, XCircleIcon } from '@heroicons/react/24/solid';
+import InfoPopover from '../InfoPopover';
 
 interface CreateProjectFormProps {
   onMintSuccess: () => void;
@@ -101,7 +102,15 @@ const CreateProjectForm: React.FC<CreateProjectFormProps> = ({ onMintSuccess }) 
   return (
     <>
       <div className="bg-gray-800 p-6 rounded-lg shadow-lg mb-10">
-        <h2 className="text-xl font-semibold mb-6">Create & Mint New Project</h2>
+        <div className="flex items-center mb-2">
+          <h2 className="text-xl font-semibold">Create & Mint New Project</h2>
+          <InfoPopover title="What minting does" align="right">
+            <p>Minting creates an NFT on the Flow blockchain (testnet) owned by your wallet. It is this project's logbook: every analysis or observation you log later is appended to it and cannot be edited or deleted.</p>
+            <p>The image is uploaded to IPFS; the NFT stores its address. Name, description and image are public.</p>
+            <p>Your wallet asks you to approve one transaction.</p>
+          </InfoPopover>
+        </div>
+        <p className="text-sm text-gray-500 mb-6">Name, description and image are public and become part of the permanent record.</p>
         <div className="space-y-6">
           <div>
             <label htmlFor="projectName" className="block text-sm font-medium text-gray-300 mb-1">Project Name</label>

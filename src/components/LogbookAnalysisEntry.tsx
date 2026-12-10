@@ -4,10 +4,10 @@ import { ArrowPathIcon, ExclamationTriangleIcon, ChevronDownIcon, ChevronUpIcon 
 import { ProvenanceAndDownload } from './analysis/ProvenanceAndDownload'; // Assuming this path is correct
 
 // 1. Import all of your existing, specialized display components
-import { NmrAnalysisResultsDisplay } from './analysis/nmr/NmrAnalysisResultsDisplay';
 import { GcmsAnalysisResultsDisplay } from './analysis/xcms/GcmsAnalysisResultsDisplay';
 import { AnalysisResultsDisplay as Ld50AnalysisResultsDisplay } from './analysis/ld50/AnalysisResultsDisplay';
 import SecureDataDisplay from './analysis/SecureDataDisplay';
+import { ipfsUrl } from '../utils/ipfsGateway';
 
 // Helper to convert a Blob to a base64 data URL
 const toBase64 = (blob) => new Promise((resolve, reject) => {
@@ -44,7 +44,7 @@ export const LogbookAnalysisEntry = ({ step }) => {
                 setIsLoading(true);
                 setError(null);
                 try {
-                    const gatewayUrl = `https://scarlet-additional-rabbit-987.mypinata.cloud/ipfs/${step.ipfsHash}`;
+                    const gatewayUrl = `${ipfsUrl(step.ipfsHash)}`;
                     const response = await fetch(gatewayUrl);
                     if (!response.ok) throw new Error(`IPFS fetch failed (status: ${response.status})`);
 
@@ -64,15 +64,6 @@ export const LogbookAnalysisEntry = ({ step }) => {
                         }
                         return undefined;
                     };
-                    const readText = async (filename) => {
-                        const file = zip.file(filename);
-                        if (file) {
-                            const content = await file.async("string");
-                            currentDownloadableFiles[filename] = content; // Store string content
-                            return content;
-                        }
-                        return undefined;
-                    };
                     const readImage = async (filename) => {
                         const file = zip.file(filename);
                         if (file) {
@@ -85,26 +76,18 @@ export const LogbookAnalysisEntry = ({ step }) => {
                     };
 
                     const [
-                        nmrPlot, ld50Plot, zoomPlot, summaryText,
-                        spectrumData, peaks, summaryTable, refInfo,
+                        ld50Plot,
                         quantReport, topSpectra, rawChroma, smoothedChroma,
                         integratedPeaks, libMatches, ld50Metrics, metadata
                     ] = await Promise.all([
-                        readImage("nmr_plot.png"), readImage("ld50_plot.png"), readImage("calibration_zoom_plot.png"), readText("summary_text.txt"),
-                        readJson("spectrum_data.json"), readJson("peaks.json"), readJson("summary_table.json"), readJson("referencing_info.json"),
+                        readImage("ld50_plot.png"),
                         readJson("quantitative_report.json"), readJson("top_spectra_data.json"), readJson("raw_chromatogram.json"),
                         readJson("smoothed_chromatogram.json"), readJson("integrated_peaks.json"), readJson("library_matches.json"),
                         readJson("ld50_metrics.json"), readJson("metadata.json")
                     ]);
 
                     // Assemble the results object correctly
-                    results.plot_b64 = nmrPlot || ld50Plot; // Prioritize NMR plot if both somehow exist
-                    results.residual_zoom_plot_b64 = zoomPlot;
-                    results.summary_text = summaryText;
-                    results.spectrum_data = spectrumData;
-                    results.peaks = peaks;
-                    results.summary_table = summaryTable;
-                    results.referencing_info = refInfo;
+                    results.plot_b64 = ld50Plot;
                     results.quantitative_report = quantReport;
                     results.top_spectra_data = topSpectra;
                     results.raw_chromatogram_data = rawChroma;
@@ -114,6 +97,14 @@ export const LogbookAnalysisEntry = ({ step }) => {
                     
                     if (ld50Metrics) {
                         Object.assign(results, ld50Metrics);
+                    }
+
+                    // GC-MS: newer artifacts also hold the full worker output (samples, baselines, comparison).
+                    if (agentType.includes('gc-ms')) {
+                        const fullGcms = await readJson("gcms_results.json").catch(() => undefined);
+                        if (fullGcms && typeof fullGcms === 'object' && !Array.isArray(fullGcms)) {
+                            Object.assign(results, fullGcms);
+                        }
                     }
 
                     // Reconstruct the 'job' object that the display components expect
@@ -209,7 +200,6 @@ export const LogbookAnalysisEntry = ({ step }) => {
             return (
                 <div className="p-4 border-t border-gray-700">
                     {/* Render specialized display components */}
-                    {agentType.includes('nmr') && <NmrAnalysisResultsDisplay job={jobForDisplay} showDataPanels={false} />}
                     {agentType.includes('gc-ms') && <GcmsAnalysisResultsDisplay job={jobForDisplay} showDataPanels={false} />}
                     {agentType.includes('ld50') && <Ld50AnalysisResultsDisplay job={jobForDisplay} showDataPanels={false} />}
                     <div className='space-y-8'>

@@ -14,6 +14,8 @@ import { useAnalysisJobs } from '../hooks/useAnalysisJobs';
 import { useTransactionLifecycle } from '../hooks/useTransactionLifecycle';
 import { fetchAndUnzipIpfsArtifact, readZipJson, readZipImageB64 } from '../utils/ipfsHelpers';
 import { SecureModeBanner } from '../components/SecureModeBanner';
+import PageHeader from '../components/PageHeader';
+import InfoPopover from '../components/InfoPopover';
 import { generateDataHash } from '../utils/hash';
 
 // --- Flow & Services ---
@@ -23,7 +25,7 @@ import { type DisplayJob, DEMO_PROJECT_ID, type Job } from '../types';
 
 // --- Components ---
 import { AnalysisSetupPanel } from '../components/analysis/ld50/AnalysisSetupPanel';
-import { AnalysisResultsDisplay } from '../components/analysis/ld50/AnalysisResultsDisplay';
+import { AnalysisResultsDisplay, exportDoseResponsePlotBase64 } from '../components/analysis/ld50/AnalysisResultsDisplay';
 import { AnalysisJobsList } from '../components/analysis/AnalysisJobsList';
 
 const LD50AnalysisPage: React.FC = () => {
@@ -169,8 +171,12 @@ const LD50AnalysisPage: React.FC = () => {
 
                     const results = job.returnvalue.results;
                     const inputHash = job.inputDataHash!;
-                    // Handle potentially different structure of plot data
-                    const plotBase64 = results?.results?.plot_b64?.split(',')[1] || results?.plot_b64?.split(',')[1];
+                    const rawMetrics = results?.results || results;
+                    // Handle legacy server-side PNG or generate client-side PNG from Invoka curve
+                    let plotBase64 = rawMetrics?.plot_b64?.split(',')[1] || results?.plot_b64?.split(',')[1] || null;
+                    if (!plotBase64 && rawMetrics?.samples?.[0]) {
+                        plotBase64 = await exportDoseResponsePlotBase64(rawMetrics.samples[0]);
+                    }
 
                     // 1. Secure Data Process (Using Hook)
                     let secureDataMeta = null;
@@ -192,22 +198,27 @@ const LD50AnalysisPage: React.FC = () => {
                     }
 
                     // 2. Create IPFS Artifact (Specific to LD50 files)
-                    const metricsJsonString = JSON.stringify(results.results || results, null, 2);
+                    const metricsJsonString = JSON.stringify(rawMetrics, null, 2);
+                    const outputs = [
+                        { filename: "ld50_metrics.json", hash_sha256: await generateDataHash(metricsJsonString) }
+                    ];
+                    if (plotBase64) {
+                        outputs.unshift({ filename: "ld50_plot.png", hash_sha256: await generateDataHash(plotBase64) });
+                    }
                     const metadata = {
                         schema_version: "1.1.0",
-                        analysis_agent: "KintaGen LD50 Agent v1.0",
+                        analysis_agent: "KintaGen LD50 Agent v2.0",
                         timestamp_utc: new Date().toISOString(),
                         input_data_hash_sha256: inputHash,
                         secure_data: secureDataMeta,
-                        outputs: [
-                            { filename: "ld50_plot.png", hash_sha256: await generateDataHash(plotBase64) },
-                            { filename: "ld50_metrics.json", hash_sha256: await generateDataHash(metricsJsonString) }
-                        ]
+                        outputs
                     };
 
                     const zip = new JSZip();
                     zip.file("metadata.json", JSON.stringify(metadata, null, 2));
-                    zip.file("ld50_plot.png", plotBase64, { base64: true });
+                    if (plotBase64) {
+                        zip.file("ld50_plot.png", plotBase64, { base64: true });
+                    }
                     zip.file("ld50_metrics.json", metricsJsonString);
 
                     const zipFile = new File([await zip.generateAsync({ type: 'blob' })], `artifact.zip`);
@@ -247,15 +258,23 @@ const LD50AnalysisPage: React.FC = () => {
         <>
             <Helmet><title>LD50 Analysis - KintaGen</title></Helmet>
             <div className="max-w-6xl mx-auto p-4 md:p-8">
-                <h1 className="text-3xl font-bold mb-4">LD50 Dose-Response Analysis</h1>
-                <p className="text-gray-400 mb-8">Select the Demo Project or one of your on-chain projects to run an analysis.</p>
+                <PageHeader
+                    title="LD50 Dose-Response Analysis"
+                    subtitle="Upload dose-response data as CSV and estimate the LD50. Use Demo Mode to try it without a wallet, or pick one of your projects to log the result on-chain."
+                    info={
+                        <InfoPopover title="What happens when you run it" align="center">
+                            <p>Your browser computes a SHA-256 hash of the CSV and uploads the file to cloud storage. The job is queued (QStash) and a Python worker fits a dose-response model.</p>
+                            <p>Results come back to this page. Nothing is recorded until you choose to log a result to a project: then the result files go to IPFS and an entry with the input hash and IPFS address is added to the project's Flow logbook.</p>
+                        </InfoPopover>
+                    }
+                />
 
                 <SecureModeBanner
                     visible={!!validatedCsvData && selectedProjectId !== DEMO_PROJECT_ID}
                     checked={includeSecureData}
                     onChange={setIncludeSecureData}
                     hasIdentity={hasNostrIdentity}
-                    label="Secure Mode: Encrypt raw CSV data and link to your Nostr App Profile."
+                    label="Secure Mode: encrypt the raw CSV with your Nostr key and keep it on IPFS, so only you can open it."
                 />
 
                 <AnalysisSetupPanel
