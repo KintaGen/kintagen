@@ -37,7 +37,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { fileUrl, originalFilename, analysisType, inputDataHash, noiseThresholdPercent, identify } = req.body;
+    const { fileUrl, originalFilename, analysisType, inputDataHash, noiseThresholdPercent, identify, groups } = req.body;
 
     if (!fileUrl || !originalFilename || !analysisType || !inputDataHash) {
       return res.status(400).json({ error: 'Missing required job parameters in request body.' });
@@ -65,6 +65,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       params.noiseThresholdPercent = noise;
     }
     if (typeof identify === 'boolean') params.identify = identify;
+    // One group label per file (same label = replicates of one group), for group statistics.
+    const fileCount = String(fileUrl).split(',').filter(u => u.trim()).length;
+    if (Array.isArray(groups) && groups.length === fileCount
+        && groups.every(g => typeof g === 'string' && g.trim() && g.length <= 40)) {
+      params.groups = groups.map((g: string) => g.trim());
+    }
 
     await qstashClient.queue({ queueName: 'r-script-jobs' }).enqueueJSON({
       url: `${process.env.NODE_WORKER_URL!.replace(/\/+$/, '')}/process-job`,
