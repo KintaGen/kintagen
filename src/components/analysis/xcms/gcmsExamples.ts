@@ -16,16 +16,34 @@ export const GCMS_EXAMPLE_FILES: { file: string; label: string; group: string }[
   { file: 'treated_4.mzML.gz', label: 'Treated 4', group: 'Treated' },
 ];
 
+/** Gzip in the browser (CompressionStream), or null where it is not available. */
+async function gzipBlob(blob: Blob): Promise<Blob | null> {
+  if (typeof CompressionStream === 'undefined') return null;
+  try {
+    return await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  } catch {
+    return null;
+  }
+}
+
 /** The example runs as files, with labels and groups filled in. */
 export async function loadGcmsExamples(): Promise<GcmsRun[]> {
   return Promise.all(
     GCMS_EXAMPLE_FILES.map(async (ex, i) => {
       const response = await fetch(`${GCMS_EXAMPLE_DIR}/${ex.file}`);
       if (!response.ok) throw new Error(`${ex.file} could not be loaded (HTTP ${response.status}).`);
-      const blob = await response.blob();
-      // A server that sent it with Content-Encoding: gzip hands over the plain mzML: name it so.
+      let blob = await response.blob();
+      // A server that sends .gz files with Content-Encoding: gzip (the Vite dev server does)
+      // hands over the plain mzML: compress it again for a small upload, or name it .mzML.
       const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-      const gz = head[0] === 0x1f && head[1] === 0x8b;
+      let gz = head[0] === 0x1f && head[1] === 0x8b;
+      if (!gz) {
+        const packed = await gzipBlob(blob);
+        if (packed) {
+          blob = packed;
+          gz = true;
+        }
+      }
       const name = gz ? ex.file : ex.file.replace(/\.gz$/i, '');
       return {
         id: `example-${i}-${Date.now()}`,
