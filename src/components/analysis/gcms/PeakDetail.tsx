@@ -305,7 +305,7 @@ export const PeakDetail: React.FC<PeakDetailProps> = ({ sample, peakNumber, matc
     ];
     const layout: Partial<Layout> = {
       title: {
-        text: mirrored ? `Mass spectrum (top) vs library: ${match?.match_name} (bottom)` : "Mass spectrum (background subtracted)",
+        text: mirrored ? "Spectrum (top) vs library (bottom)" : "Mass spectrum (background subtracted)",
         x: 0.01, xanchor: "left", font: { size: 12 },
       },
       xaxis: { title: { text: "m/z" }, range: [mzMin - pad, mzMax + pad], showgrid: false, ticks: "outside", showline: true, linecolor: "#111827" },
@@ -380,6 +380,7 @@ export const PeakDetail: React.FC<PeakDetailProps> = ({ sample, peakNumber, matc
             <PlotlyChart
               data={zoom.data}
               layout={zoom.layout}
+              config={{ displaylogo: false, displayModeBar: "hover" }}
               className="w-full h-72"
               onPlotClick={pickAt}
               onPointClick={(point) => pickAt(point.x)}
@@ -390,7 +391,7 @@ export const PeakDetail: React.FC<PeakDetailProps> = ({ sample, peakNumber, matc
         </div>
         <div className="bg-white rounded-lg p-2 shadow-sm border border-gray-600">
           {spectrumPlot ? (
-            <PlotlyChart data={spectrumPlot.data} layout={spectrumPlot.layout} className="w-full h-72" />
+            <PlotlyChart data={spectrumPlot.data} layout={spectrumPlot.layout} config={{ displaylogo: false, displayModeBar: "hover" }} className="w-full h-72" />
           ) : (
             <div className="h-72 flex items-center justify-center text-sm text-gray-500 px-6 text-center">
               No mass spectrum was kept for this peak (spectra are kept for the 50 tallest peaks).

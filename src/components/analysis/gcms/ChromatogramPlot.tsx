@@ -15,6 +15,8 @@ interface ChromatogramPlotProps {
   chromatogramsAfterAlignment: MultiChromatogramEntry[];
   /** Library names by peak number, for the first sample. */
   peakNames?: Map<number, string>;
+  /** Names by peak number for every sample (overrides peakNames when given). */
+  peakNamesBySample?: Map<number, string>[];
   /** The peak shown in the detail panel. */
   selectedPeak?: { sampleIdx: number; peakNumber: number } | null;
   /** A click on (or next to) a peak. */
@@ -39,6 +41,8 @@ type MultiViewMode = "stacked" | "aligned" | "unaligned" | "difference" | "peaks
 
 const CHART_CONFIG: Partial<Config> = {
   modeBarButtonsToRemove: ["select2d", "lasso2d", "toggleSpikelines"],
+  displaylogo: false,
+  displayModeBar: "hover",
 };
 
 const TRACE_COLORS = [
@@ -76,6 +80,7 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
   chromatogramsBeforeAlignment,
   chromatogramsAfterAlignment,
   peakNames,
+  peakNamesBySample,
   selectedPeak,
   onSelectPeak,
   plotRef,
@@ -109,10 +114,10 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
         xaxis: { title: { text: "Time (min)" }, showgrid: false, ticks: "outside", showline: true, linecolor: "#111827" },
         yaxis: { showticklabels: false, showgrid: false, zeroline: false },
         showlegend: true,
-        legend: { orientation: "h", y: 1.1, x: 1, xanchor: "right" },
+        legend: { orientation: "h", x: 0, y: -0.2, yanchor: "top" },
         paper_bgcolor: "white",
         plot_bgcolor: "white",
-        margin: { l: 20, r: 15, t: 45, b: 45 },
+        margin: { l: 20, r: 15, t: 45, b: 80 },
         hovermode: "closest",
         dragmode: "zoom",
       };
@@ -168,10 +173,10 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
           gridcolor: "#e5e7eb",
         },
         showlegend: true,
-        legend: { orientation: "h", y: 1.12, x: 0 },
+        legend: { orientation: "h", x: 0, y: -0.2, yanchor: "top" },
         paper_bgcolor: "white",
         plot_bgcolor: "white",
-        margin: { l: 65, r: 20, t: 55, b: 50 },
+        margin: { l: 65, r: 20, t: 45, b: 85 },
         hovermode: "x unified",
         dragmode: "zoom",
       };
@@ -224,10 +229,10 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
           zerolinewidth: 1.5,
         },
         showlegend: true,
-        legend: { orientation: "h", y: 1.12, x: 0 },
+        legend: { orientation: "h", x: 0, y: -0.2, yanchor: "top" },
         paper_bgcolor: "white",
         plot_bgcolor: "white",
-        margin: { l: 65, r: 20, t: 55, b: 50 },
+        margin: { l: 65, r: 20, t: 45, b: 85 },
         hovermode: "closest",
         dragmode: "zoom",
       };
@@ -245,7 +250,7 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
     const baseline = activeSample.baseline_chromatogram_data ?? [];
     const peaks = activeSample.integrated_peaks_details;
     const areaPct = new Map(activeSample.quantitative_report.map((q) => [q.peak_number, q.area_percent]));
-    const names = selectedSampleIdx === 0 ? peakNames : undefined;
+    const names = peakNamesBySample ? peakNamesBySample[selectedSampleIdx] : selectedSampleIdx === 0 ? peakNames : undefined;
     const traceMax = Math.max(maxOf(trace.map((p) => p.intensity)), showRawOverlay ? maxOf(raw.map((p) => p.intensity)) : 0, 0);
     const traceMin = minOf(trace.map((p) => p.intensity));
     const hasBaseline = baseline.length > 0;
@@ -408,6 +413,7 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
     showRawOverlay,
     selectedSampleIdx,
     peakNames,
+    peakNamesBySample,
     selectedPeak,
   ]);
 
@@ -484,7 +490,7 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
               >
                 {samples.map((s, idx) => (
                   <option key={`${s.filename}-${idx}`} value={idx}>
-                    Sample {idx + 1}: {s.filename}
+                    {idx + 1}. {s.filename}
                   </option>
                 ))}
               </select>
@@ -509,7 +515,7 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
             data={plotData}
             layout={layout}
             config={CHART_CONFIG}
-            className="w-full h-96"
+            className={`w-full ${isMultiFile && multiMode !== "peaks" ? "h-[28rem]" : "h-96"}`}
             onPointClick={handleClick}
             onPlotClick={handlePlotClick}
           />

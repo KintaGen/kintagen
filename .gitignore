@@ -30,6 +30,7 @@ dist-ssr
 .env*.local
 
 
-#Public folder
+#Public folder (only the bundled examples are tracked)
 
-public
+public/*
+!public/examples/

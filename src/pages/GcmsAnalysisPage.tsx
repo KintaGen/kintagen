@@ -14,6 +14,8 @@ import { useAnalysisJobs } from '../hooks/useAnalysisJobs';
 import { useTransactionLifecycle } from '../hooks/useTransactionLifecycle';
 import { fetchAndUnzipIpfsArtifact, readZipJson } from '../utils/ipfsHelpers';
 import { SecureModeBanner } from '../components/SecureModeBanner';
+import PageHeader from '../components/PageHeader';
+import InfoPopover from '../components/InfoPopover';
 import { generateDataHash } from '../utils/hash';
 
 // --- Flow & Services ---
@@ -22,10 +24,30 @@ import { getAddToLogTransaction } from '../flow/cadence';
 import { type DisplayJob, DEMO_PROJECT_ID, type Job } from '../types';
 
 // --- Components ---
-import { GcmsAnalysisSetupPanel } from '../components/analysis/xcms/GcmsAnalysisSetupPanel';
+import { GcmsAnalysisSetupPanel, noiseIsValid, NOISE_MAX, NOISE_MIN } from '../components/analysis/xcms/GcmsAnalysisSetupPanel';
 import { GcmsAnalysisResultsDisplay } from '../components/analysis/xcms/GcmsAnalysisResultsDisplay';
-import { MAX_GCMS_FILES, groupsToSend } from '../components/analysis/xcms/GcmsGroupAssignment';
+import {
+  MAX_GCMS_FILES,
+  groupsAreValid,
+  groupsToSend,
+  labelsAreValid,
+  uploadName,
+  type GcmsRun,
+} from '../components/analysis/xcms/gcmsRuns';
 import { AnalysisJobsList } from '../components/analysis/AnalysisJobsList';
+
+/** SHA-256 of the input: the hash of the per-file hashes, in run order (as before). */
+async function hashRuns(runs: GcmsRun[]): Promise<string> {
+  let combined = '';
+  for (const run of runs) combined += await generateDataHash(await run.file.arrayBuffer() as any);
+  return generateDataHash(combined);
+}
+
+function jobLabelFor(runs: GcmsRun[], groups: string[] | null): string {
+  if (runs.length === 1) return `GC-MS analysis of ${runs[0].label}`;
+  const groupCount = groups ? new Set(groups).size : 0;
+  return `GC-MS comparison (${runs.length} runs${groupCount > 1 ? `, ${groupCount} groups` : ''})`;
+}
 
 const GCMSAnalysisPage: React.FC = () => {
   usePageTitle('GC-MS Feature Analysis - KintaGen');
@@ -42,10 +64,8 @@ const GCMSAnalysisPage: React.FC = () => {
   const [pageError, setPageError] = useState<string | null>(null);
   const [viewedJob, setViewedJob] = useState<DisplayJob | null>(null);
 
-  // GCMS Specific: Multiple Files
-  const [mzmlFiles, setMzmlFiles] = useState<File[]>([]);
-  // Group label per file (same label = replicates); all empty = no groups.
-  const [fileGroups, setFileGroups] = useState<string[]>([]);
+  // The runs: file, label (sample name in the results) and group (same group = replicates).
+  const [runs, setRuns] = useState<GcmsRun[]>([]);
   // Worker settings (noise threshold in % of max TIC; library identification on/off)
   const [noiseThreshold, setNoiseThreshold] = useState<string>('2.5');
   const [identify, setIdentify] = useState<boolean>(true);
@@ -72,7 +92,7 @@ const GCMSAnalysisPage: React.FC = () => {
 
   // C. Secure Log Logic
   const { includeSecureData, setIncludeSecureData, processSecureLog, hasNostrIdentity } =
-    useSecureLog(mzmlFiles.length > 0);
+    useSecureLog(runs.length > 0);
 
   // --- Auto Logging Effects ---
   const [autoLogJobId, setAutoLogJobId] = useState<string | null>(null);
@@ -91,18 +111,16 @@ const GCMSAnalysisPage: React.FC = () => {
   // --- Handlers ---
 
   const handleRunAnalysis = async () => {
-    if (mzmlFiles.length === 0) { setPageError("Please select at least one mzML file to analyze."); return; }
-    if (mzmlFiles.length > MAX_GCMS_FILES) { setPageError(`Select at most ${MAX_GCMS_FILES} mzML files.`); return; }
-    const groups = mzmlFiles.length > 1 ? groupsToSend(fileGroups, mzmlFiles.length) : null;
-    if (mzmlFiles.length > 1 && !groups && fileGroups.slice(0, mzmlFiles.length).some((g) => g.trim())) {
-      setPageError("Name the group of every file, or clear all group names.");
+    if (runs.length === 0) { setPageError("Add at least one mzML file to analyse."); return; }
+    if (runs.length > MAX_GCMS_FILES) { setPageError(`Analyse at most ${MAX_GCMS_FILES} runs at once.`); return; }
+    if (!labelsAreValid(runs)) { setPageError("Give every run its own, non-empty label."); return; }
+    if (!groupsAreValid(runs)) { setPageError("Give every run a group, or none of them."); return; }
+    if (!noiseIsValid(noiseThreshold)) {
+      setPageError(`The noise threshold must be between ${NOISE_MIN} and ${NOISE_MAX} (% of the largest signal).`);
       return;
     }
     const noisePercent = Number.parseFloat(noiseThreshold);
-    if (!Number.isFinite(noisePercent) || noisePercent < 0.1 || noisePercent > 50) {
-      setPageError("The noise threshold must be between 0.1 and 50 (% of max TIC).");
-      return;
-    }
+    const groups = runs.length > 1 ? groupsToSend(runs.map((r) => r.group), runs.length) : null;
 
     setPageError(null);
     setViewedJob(null);
@@ -110,46 +128,29 @@ const GCMSAnalysisPage: React.FC = () => {
     const tempId = `temp_job_${Date.now()}`;
 
     try {
-      const isDemo = !selectedProjectId || selectedProjectId === DEMO_PROJECT_ID;
-
-      // Generate composite hash
-      let combinedHashString = "";
-      for (const file of mzmlFiles) {
-        const buffer = await file.arrayBuffer();
-        const fileHash = await generateDataHash(buffer);
-        combinedHashString += fileHash;
-      }
-      const inputDataHash = await generateDataHash(combinedHashString);
-
-      // Determine Label
-      const groupCount = groups ? new Set(groups).size : 0;
-      const jobLabel = mzmlFiles.length === 1
-        ? `GC-MS analysis of ${mzmlFiles[0].name}`
-        : `GC-MS comparison (${mzmlFiles.length} files${groupCount > 1 ? `, ${groupCount} groups` : ''})`;
-
+      const inputDataHash = await hashRuns(runs);
+      const jobLabel = jobLabelFor(runs, groups);
 
       const newJob: Job = { id: tempId, kind: 'gcms', label: jobLabel, projectId: selectedProjectId || DEMO_PROJECT_ID, createdAt: Date.now(), state: 'waiting', inputDataHash: inputDataHash };
       setJobs(prev => [newJob, ...prev]);
 
-      // Upload files (.mzML.gz would otherwise get a gzip content type the token does not allow)
-      const uploadPromises = mzmlFiles.map(file =>
-        upload(file.name, file, {
+      // Each run is uploaded under its label, which the worker uses as the sample name.
+      // (.mzML.gz would otherwise get a gzip content type the upload token does not allow.)
+      const names = await Promise.all(runs.map(uploadName));
+      const uploadResults = await Promise.all(runs.map((run, i) =>
+        upload(names[i], run.file, {
           access: 'public',
           handleUploadUrl: '/api/jobs/upload-token',
           contentType: 'application/octet-stream',
         })
-      );
-      const uploadResults = await Promise.all(uploadPromises);
-
-      const fileUrls = uploadResults.map(r => r.url).join(',');
-      const originalFilenames = mzmlFiles.map(f => f.name).join(',');
+      ));
 
       const response = await fetch('/api/jobs/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fileUrl: fileUrls,
-          originalFilename: originalFilenames,
+          fileUrl: uploadResults.map(r => r.url).join(','),
+          originalFilename: names.join(','),
           analysisType: 'xcms',
           inputDataHash: inputDataHash,
           noiseThresholdPercent: noisePercent,
@@ -251,20 +252,16 @@ const GCMSAnalysisPage: React.FC = () => {
 
           // 1. Secure Data Process
           let secureDataMeta = null;
-          if (includeSecureData && mzmlFiles.length > 0) {
+          if (includeSecureData && runs.length > 0) {
             // Re-calculate composite hash to verify files haven't changed
-            let combinedHashString = "";
-            for (const file of mzmlFiles) {
-              const buffer = await file.arrayBuffer();
-              combinedHashString += await generateDataHash(buffer);
-            }
-            const currentHash = await generateDataHash(combinedHashString);
+            const currentHash = await hashRuns(runs);
 
             if (currentHash === inputHash) {
               // For GC-MS, we might have multiple files. 
               // Zip them into a single archive before encryption.
               const rawDataZip = new JSZip();
-              mzmlFiles.forEach(f => rawDataZip.file(f.name, f));
+              const names = await Promise.all(runs.map(uploadName));
+              runs.forEach((r, i) => rawDataZip.file(names[i], r.file));
               const zipBlob = await rawDataZip.generateAsync({ type: 'blob' });
               const zipBuffer = await zipBlob.arrayBuffer();
 
@@ -363,47 +360,49 @@ const GCMSAnalysisPage: React.FC = () => {
         <meta name="description" content="GC-MS peak detection, integration, library identification and sample comparison from mzML files." />
       </Helmet>
       <div className="max-w-6xl mx-auto p-4 md:p-8">
-        <h1 className="text-3xl font-bold mb-4">GC-MS Feature Analysis</h1>
-        <p className="text-gray-400 mb-8">
-          Upload one or more GC-MS runs to detect and integrate peaks, identify compounds and, with 2+ files, compare samples and test whether groups of replicates differ.
-          Results can be logged to your project on Flow.
-        </p>
+        <PageHeader
+          title="GC-MS Analysis"
+          subtitle="Upload one or more GC-MS runs to find, integrate and identify peaks; with 2+ runs the samples are compared, and with replicate groups tested statistically. Use Demo Mode to try it without a wallet, or pick one of your projects to log the result on-chain."
+          info={
+            <InfoPopover title="What happens when you run it" align="center">
+              <p>Your browser computes a SHA-256 hash of the files and uploads each run to cloud storage. The job is queued (QStash) and a Python worker detects and integrates the peaks, matches their spectra against a local EI library and, with 2+ runs, aligns and compares them.</p>
+              <p>Results come back to this page. Nothing is recorded until you choose to log a result to a project: then the result files go to IPFS and an entry with the input hash and IPFS address is added to the project's Flow logbook.</p>
+            </InfoPopover>
+          }
+        />
 
         {/* Secure Banner */}
         <SecureModeBanner
-          visible={mzmlFiles.length > 0 && selectedProjectId !== DEMO_PROJECT_ID}
+          visible={runs.length > 0 && Boolean(selectedProjectId) && selectedProjectId !== DEMO_PROJECT_ID}
           checked={includeSecureData}
           onChange={setIncludeSecureData}
           hasIdentity={hasNostrIdentity}
-          label="Secure Mode: Encrypt all mzML files (ZIP) and link to your Nostr App Profile."
+          label="Secure Mode: encrypt the input runs (a ZIP of the mzML files) with your Nostr key and keep them on IPFS, so only you can open them."
         />
 
         <GcmsAnalysisSetupPanel
           projects={projects}
           selectedProjectId={selectedProjectId}
-          onProjectChange={(id) => { setSelectedProjectId(id); setViewedJob(null); }}
+          onProjectChange={(id) => { setSelectedProjectId(id); setViewedJob(null); setPageError(null); }}
           onRunAnalysis={handleRunAnalysis}
           isLoadingProjects={isLoadingProjects}
           projectsError={projectsError}
           isAnalysisRunning={isAnalysisRunning}
-          onFilesSelected={(files) => { setMzmlFiles(files); setFileGroups(files.map(() => '')); }}
-          selectedFileNames={mzmlFiles.map(f => f.name)}
+          runs={runs}
+          onRunsChange={setRuns}
           noiseThreshold={noiseThreshold}
           onNoiseThresholdChange={setNoiseThreshold}
           identify={identify}
           onIdentifyChange={setIdentify}
-          fileGroups={fileGroups}
-          onFileGroupsChange={setFileGroups}
         />
 
         {(pageError || txError) && (
-          <div className="bg-red-900/50 border border-red-700 text-red-200 p-4 rounded-lg mb-4 flex items-start space-x-3">
+          <div className="bg-red-900/50 border border-red-700 text-red-200 p-4 rounded-lg my-4 flex items-start space-x-3">
             <XCircleIcon className="h-6 w-6 mt-0.5" />
             <p>{pageError || txError}</p>
           </div>
         )}
 
-        {/* Fix: Safety Check */}
         {viewedJob && <GcmsAnalysisResultsDisplay job={viewedJob} />}
 
         <AnalysisJobsList

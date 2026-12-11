@@ -16,6 +16,7 @@ import {
   groupSymbol,
   shortName,
 } from './statsFormat';
+import { ExportButton, Section, Segmented } from './ui';
 
 interface FeatureStatisticsProps {
   multi: MultiComparison;
@@ -359,31 +360,24 @@ export const FeatureStatistics: React.FC<FeatureStatisticsProps> = ({ multi, sta
   const ft = stats?.feature_tests;
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h4 className="text-base font-semibold text-gray-200">
-            Peaks across all runs <span className="text-sm font-normal text-gray-400">({rows.length} aligned features)</span>
-          </h4>
-          <p className="text-xs text-gray-400 mt-1 max-w-3xl">
-            Peaks of every run are aligned by retention time (±{multi.feature_alignment.rt_tolerance_min} min after the
-            alignment shift) and mass spectrum. Areas are {multi.feature_alignment.area_measure}; a run without the peak
-            counts as 0.
-            {tested && ft
-              ? ` Each peak is tested with a ${ft.test} on log2 area % (${ft.n_tested} tested, ${ft.n_not_testable} not testable); q is the Benjamini-Hochberg adjusted p (false discovery rate).`
-              : ''}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleCsv}
-          disabled={rows.length === 0}
-          className="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white transition-colors"
-        >
-          Download feature table (CSV)
-        </button>
-      </div>
-
+    <Section
+      title={tested ? 'Which peaks differ?' : `Peaks across all runs`}
+      caption={
+        <>
+          {rows.length} peaks lined up across the {multi.sample_names.length} runs by retention time (±
+          {multi.feature_alignment.rt_tolerance_min} min after alignment) and mass spectrum. Areas are{' '}
+          {multi.feature_alignment.area_measure}; a run without the peak counts as 0.
+          {tested && ft
+            ? ` Each peak is tested with a ${ft.test} on log2 area % (${ft.n_tested} tested, ${ft.n_not_testable} not testable); q is the Benjamini-Hochberg adjusted p (false discovery rate).`
+            : ''}
+        </>
+      }
+      actions={
+        <ExportButton onClick={handleCsv} disabled={rows.length === 0}>
+          Export CSV
+        </ExportButton>
+      }
+    >
       <div className={`grid grid-cols-1 gap-4 ${volcano ? 'lg:grid-cols-2' : 'lg:max-w-3xl'}`}>
         {volcano && (
           <div className="bg-white rounded-lg p-3 shadow-sm">
@@ -433,45 +427,29 @@ export const FeatureStatistics: React.FC<FeatureStatisticsProps> = ({ multi, sta
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-3 text-xs">
         {tested && (
-          <div className="flex gap-1 bg-gray-900 border border-gray-700 rounded-lg p-1">
-            {(
-              [
-                ['all', `All (${rows.length})`],
-                ['significant', `Significant (${ft?.n_significant ?? 0})`],
-                ['testable', `Tested (${ft?.n_tested ?? 0})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                className={`px-3 py-1 rounded-md font-medium ${filter === key ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-gray-700'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Show"
+            options={[
+              { value: 'all' as Filter, label: `All (${rows.length})` },
+              { value: 'significant' as Filter, label: `Significant (${ft?.n_significant ?? 0})` },
+              { value: 'testable' as Filter, label: `Tested (${ft?.n_tested ?? 0})` },
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
         )}
         {tested && (
-          <div className="flex gap-1 bg-gray-900 border border-gray-700 rounded-lg p-1">
-            {(
-              [
-                ['q', 'By p-value'],
-                ['rt', 'By retention time'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSortBy(key)}
-                className={`px-3 py-1 rounded-md font-medium ${sortBy === key ? 'bg-gray-600 text-white' : 'text-gray-300 hover:bg-gray-700'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Sort"
+            options={[
+              { value: 'q' as const, label: 'By p-value' },
+              { value: 'rt' as const, label: 'By retention time' },
+            ]}
+            value={sortBy}
+            onChange={setSortBy}
+          />
         )}
         <span className="text-gray-500">Click a row to plot it.</span>
       </div>
@@ -567,6 +545,6 @@ export const FeatureStatistics: React.FC<FeatureStatisticsProps> = ({ multi, sta
           </tbody>
         </table>
       </div>
-    </section>
+    </Section>
   );
 };

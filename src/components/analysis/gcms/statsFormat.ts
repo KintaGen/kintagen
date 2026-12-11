@@ -61,3 +61,8 @@ export function downloadText(text: string, filename: string, type = 'text/csv;ch
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/** A run's name without the .mzML / .mzML.gz extension the upload gave it. */
+export function runLabel(name: string): string {
+  return name.replace(/\.mzml(\.gz)?$/i, '') || name;
+}

@@ -142,24 +142,23 @@ export const GcmsAnalysisResultsDisplay: React.FC<GcmsAnalysisResultsDisplayProp
   };
 
   return (
-    <>
-      <div className="bg-gray-800 border border-gray-700 rounded-lg p-6 mb-8">
-        <h2 className="text-2xl font-bold mb-4 text-white">GC-MS Analysis Results</h2>
-
-        {!hasAnyResults ? (
-          <div className="bg-gray-900 border border-gray-700 p-4 rounded-lg text-gray-400">
-            No result data is available for this job.
-          </div>
-        ) : results ? (
-          <GcmsResultsView results={results} chromatogramRef={chromatogramRef} />
-        ) : (
+    <div className="my-8 space-y-8">
+      {!hasAnyResults ? (
+        <div className="rounded-lg border border-gray-700 bg-gray-800 p-4 text-gray-400">
+          No result data is available for this job.
+        </div>
+      ) : results ? (
+        <GcmsResultsView results={results} chromatogramRef={chromatogramRef} />
+      ) : (
+        <div className="rounded-lg border border-gray-700 bg-gray-800 p-6">
+          <h2 className="mb-4 text-2xl font-bold text-white">GC-MS Analysis Results</h2>
           <LegacyGcmsResults
             results={rawResults}
             chromatogramPlotRef={legacyChromatogramRef}
             msPlotRef={msPlotRef}
           />
-        )}
-      </div>
+        </div>
+      )}
 
       {showDataPanels && (
         <>
@@ -173,6 +172,6 @@ export const GcmsAnalysisResultsDisplay: React.FC<GcmsAnalysisResultsDisplayProp
           />
         </>
       )}
-    </>
+    </div>
   );
 };

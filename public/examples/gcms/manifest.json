@@ -1,0 +1,42 @@
+[
+  {
+    "file": "control_1.mzML.gz",
+    "label": "Control 1",
+    "group": "Control"
+  },
+  {
+    "file": "control_2.mzML.gz",
+    "label": "Control 2",
+    "group": "Control"
+  },
+  {
+    "file": "control_3.mzML.gz",
+    "label": "Control 3",
+    "group": "Control"
+  },
+  {
+    "file": "control_4.mzML.gz",
+    "label": "Control 4",
+    "group": "Control"
+  },
+  {
+    "file": "treated_1.mzML.gz",
+    "label": "Treated 1",
+    "group": "Treated"
+  },
+  {
+    "file": "treated_2.mzML.gz",
+    "label": "Treated 2",
+    "group": "Treated"
+  },
+  {
+    "file": "treated_3.mzML.gz",
+    "label": "Treated 3",
+    "group": "Treated"
+  },
+  {
+    "file": "treated_4.mzML.gz",
+    "label": "Treated 4",
+    "group": "Treated"
+  }
+]
