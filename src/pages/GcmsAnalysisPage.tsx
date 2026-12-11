@@ -24,6 +24,7 @@ import { type DisplayJob, DEMO_PROJECT_ID, type Job } from '../types';
 // --- Components ---
 import { GcmsAnalysisSetupPanel } from '../components/analysis/xcms/GcmsAnalysisSetupPanel';
 import { GcmsAnalysisResultsDisplay } from '../components/analysis/xcms/GcmsAnalysisResultsDisplay';
+import { MAX_GCMS_FILES, groupsToSend } from '../components/analysis/xcms/GcmsGroupAssignment';
 import { AnalysisJobsList } from '../components/analysis/AnalysisJobsList';
 
 const GCMSAnalysisPage: React.FC = () => {
@@ -43,6 +44,8 @@ const GCMSAnalysisPage: React.FC = () => {
 
   // GCMS Specific: Multiple Files
   const [mzmlFiles, setMzmlFiles] = useState<File[]>([]);
+  // Group label per file (same label = replicates); all empty = no groups.
+  const [fileGroups, setFileGroups] = useState<string[]>([]);
   // Worker settings (noise threshold in % of max TIC; library identification on/off)
   const [noiseThreshold, setNoiseThreshold] = useState<string>('2.5');
   const [identify, setIdentify] = useState<boolean>(true);
@@ -89,6 +92,12 @@ const GCMSAnalysisPage: React.FC = () => {
 
   const handleRunAnalysis = async () => {
     if (mzmlFiles.length === 0) { setPageError("Please select at least one mzML file to analyze."); return; }
+    if (mzmlFiles.length > MAX_GCMS_FILES) { setPageError(`Select at most ${MAX_GCMS_FILES} mzML files.`); return; }
+    const groups = mzmlFiles.length > 1 ? groupsToSend(fileGroups, mzmlFiles.length) : null;
+    if (mzmlFiles.length > 1 && !groups && fileGroups.slice(0, mzmlFiles.length).some((g) => g.trim())) {
+      setPageError("Name the group of every file, or clear all group names.");
+      return;
+    }
     const noisePercent = Number.parseFloat(noiseThreshold);
     if (!Number.isFinite(noisePercent) || noisePercent < 0.1 || noisePercent > 50) {
       setPageError("The noise threshold must be between 0.1 and 50 (% of max TIC).");
@@ -113,9 +122,10 @@ const GCMSAnalysisPage: React.FC = () => {
       const inputDataHash = await generateDataHash(combinedHashString);
 
       // Determine Label
+      const groupCount = groups ? new Set(groups).size : 0;
       const jobLabel = mzmlFiles.length === 1
         ? `GC-MS analysis of ${mzmlFiles[0].name}`
-        : `GC-MS comparison (${mzmlFiles.length} files)`;
+        : `GC-MS comparison (${mzmlFiles.length} files${groupCount > 1 ? `, ${groupCount} groups` : ''})`;
 
 
       const newJob: Job = { id: tempId, kind: 'gcms', label: jobLabel, projectId: selectedProjectId || DEMO_PROJECT_ID, createdAt: Date.now(), state: 'waiting', inputDataHash: inputDataHash };
@@ -144,6 +154,7 @@ const GCMSAnalysisPage: React.FC = () => {
           inputDataHash: inputDataHash,
           noiseThresholdPercent: noisePercent,
           identify,
+          ...(groups ? { groups } : {}),
         })
       });
 
@@ -354,7 +365,7 @@ const GCMSAnalysisPage: React.FC = () => {
       <div className="max-w-6xl mx-auto p-4 md:p-8">
         <h1 className="text-3xl font-bold mb-4">GC-MS Feature Analysis</h1>
         <p className="text-gray-400 mb-8">
-          Upload one or more GC-MS runs to detect and integrate peaks, identify compounds and, with 2+ files, compare samples.
+          Upload one or more GC-MS runs to detect and integrate peaks, identify compounds and, with 2+ files, compare samples and test whether groups of replicates differ.
           Results can be logged to your project on Flow.
         </p>
 
@@ -375,12 +386,14 @@ const GCMSAnalysisPage: React.FC = () => {
           isLoadingProjects={isLoadingProjects}
           projectsError={projectsError}
           isAnalysisRunning={isAnalysisRunning}
-          onFilesSelected={setMzmlFiles}
+          onFilesSelected={(files) => { setMzmlFiles(files); setFileGroups(files.map(() => '')); }}
           selectedFileNames={mzmlFiles.map(f => f.name)}
           noiseThreshold={noiseThreshold}
           onNoiseThresholdChange={setNoiseThreshold}
           identify={identify}
           onIdentifyChange={setIdentify}
+          fileGroups={fileGroups}
+          onFileGroupsChange={setFileGroups}
         />
 
         {(pageError || txError) && (
