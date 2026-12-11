@@ -312,7 +312,8 @@ export const MultiSampleStatistics: React.FC<MultiSampleStatisticsProps> = ({ mu
         title="How similar are the runs?"
         caption={
           <>
-            {multi.similarity_summary}{' '}
+            {/* Untested runs: the banner already gives the most and least alike pair. */}
+            {tested ? `${multi.similarity_summary} ` : ''}
             {metric ? `${metric.description} 1 = identical; runs are ordered by the clustering, darker = more alike.` : ''}
           </>
         }

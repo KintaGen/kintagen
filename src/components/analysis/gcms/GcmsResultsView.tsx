@@ -570,9 +570,7 @@ export const GcmsResultsView: React.FC<GcmsResultsViewProps> = ({ results: raw, 
             </>
           ) : n > 1 ? (
             "Every run's total ion chromatogram. Pick a view; in “Sample Peaks”, click a peak to open it below."
-          ) : (
-            "Total ion chromatogram with the fitted baseline and each peak's integration. Click a peak to open it below."
-          )
+          ) : undefined
         }
       >
         <ChromatogramPlot
