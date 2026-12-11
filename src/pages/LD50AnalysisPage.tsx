@@ -12,7 +12,7 @@ import { useLighthouse } from '../hooks/useLighthouse';
 import { useSecureLog } from '../hooks/useSecureLog';
 import { useAnalysisJobs } from '../hooks/useAnalysisJobs';
 import { useTransactionLifecycle } from '../hooks/useTransactionLifecycle';
-import { fetchAndUnzipIpfsArtifact, readZipJson, readZipImageB64 } from '../utils/ipfsHelpers';
+import { fetchAndUnzipIpfsArtifact } from '../utils/ipfsHelpers';
 import { SecureModeBanner } from '../components/SecureModeBanner';
 import PageHeader from '../components/PageHeader';
 import InfoPopover from '../components/InfoPopover';
@@ -25,8 +25,37 @@ import { type DisplayJob, DEMO_PROJECT_ID, type Job } from '../types';
 
 // --- Components ---
 import { AnalysisSetupPanel } from '../components/analysis/ld50/AnalysisSetupPanel';
-import { AnalysisResultsDisplay, exportDoseResponsePlotBase64 } from '../components/analysis/ld50/AnalysisResultsDisplay';
+import {
+    AnalysisResultsDisplay,
+    exportDoseResponsePlotBase64,
+    readLd50Artifact,
+    unwrapLd50Results,
+    LD50_AGENT_NAME,
+} from '../components/analysis/ld50/AnalysisResultsDisplay';
+import { type Ld50Dataset } from '../components/analysis/ld50/DataInput';
+import { isModernDoseResponse } from '../types/doseresponse';
 import { AnalysisJobsList } from '../components/analysis/AnalysisJobsList';
+
+/** A file name safe for the comma-joined job fields: no commas or path separators, .csv extension. */
+function uploadName(dataset: Ld50Dataset, index: number): string {
+    const base = dataset.fileName.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[,/\\]+/g, ' ').trim();
+    return `${base || `curve_${index + 1}`}.csv`;
+}
+
+/** SHA-256 of the input: the CSV itself for one file, the hash of the per-file hashes for several. */
+async function hashDatasets(datasets: Ld50Dataset[]): Promise<string> {
+    if (datasets.length === 1) return generateDataHash(datasets[0].csv);
+    let combined = '';
+    for (const d of datasets) combined += await generateDataHash(d.csv);
+    return generateDataHash(combined);
+}
+
+function jobLabelFor(datasets: Ld50Dataset[], hash: string): string {
+    if (datasets.length === 1) return `LD50 analysis of ${datasets[0].label} (${hash.substring(0, 8)})`;
+    const names = datasets.map(d => d.label).join(' vs ');
+    const short = names.length > 70 ? `${names.slice(0, 67)}...` : names;
+    return `LD50 comparison: ${short} (${hash.substring(0, 8)})`;
+}
 
 const LD50AnalysisPage: React.FC = () => {
     usePageTitle('LD50 Dose-Response Analysis - KintaGen');
@@ -42,7 +71,7 @@ const LD50AnalysisPage: React.FC = () => {
     const [selectedProjectId, setSelectedProjectId] = useState<string>('');
     const [pageError, setPageError] = useState<string | null>(null);
     const [viewedJob, setViewedJob] = useState<DisplayJob | null>(null);
-    const [validatedCsvData, setValidatedCsvData] = useState<string | null>(null);
+    const [datasets, setDatasets] = useState<Ld50Dataset[]>([]);
 
     // 3. Status Flags
     const [isAnalysisRunning, setIsAnalysisRunning] = useState(false);
@@ -62,7 +91,7 @@ const LD50AnalysisPage: React.FC = () => {
     });
 
     const { includeSecureData, setIncludeSecureData, processSecureLog, hasNostrIdentity } =
-        useSecureLog(!!validatedCsvData);
+        useSecureLog(datasets.length > 0);
 
     // --- Auto Logging Effects ---
     const [autoLogJobId, setAutoLogJobId] = useState<string | null>(null);
@@ -81,25 +110,37 @@ const LD50AnalysisPage: React.FC = () => {
     // --- Handlers ---
 
     const handleRunAnalysis = async () => {
+        if (datasets.length === 0) { setPageError('Add at least one dose-response file.'); return; }
         setPageError(null);
         setViewedJob(null);
         setIsAnalysisRunning(true);
-        const isDemo = !selectedProjectId || selectedProjectId === DEMO_PROJECT_ID;
-        const inputDataString = validatedCsvData || "";
-        const inputDataHash = await generateDataHash(inputDataString);
-        const jobLabel = `LD50 Analysis (${inputDataHash.substring(0, 8)})`;
+        const inputDataHash = await hashDatasets(datasets);
+        const jobLabel = jobLabelFor(datasets, inputDataHash);
         const tempId = `temp_job_${Date.now()}`;
-
 
         const newJob: Job = { id: tempId, kind: 'ld50', label: jobLabel, projectId: selectedProjectId || DEMO_PROJECT_ID, createdAt: Date.now(), state: 'waiting', inputDataHash: inputDataHash };
         setJobs(prev => [newJob, ...prev]);
 
         try {
-            const dataFile = new File([inputDataString], `${inputDataHash}_ld50.csv`, { type: "text/csv" });
-            const blob = await upload(dataFile.name, dataFile, { access: 'public', handleUploadUrl: '/api/jobs/upload-token' });
+            const names = datasets.map(uploadName);
+            const blobs = await Promise.all(datasets.map((d, i) => {
+                const file = new File([d.csv], names[i], { type: 'text/csv' });
+                return upload(file.name, file, {
+                    access: 'public',
+                    handleUploadUrl: '/api/jobs/upload-token',
+                    contentType: 'application/octet-stream',
+                });
+            }));
             const response = await fetch('/api/jobs/create', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ fileUrl: blob.url, originalFilename: dataFile.name, analysisType: 'drc', inputDataHash: inputDataHash, }),
+                body: JSON.stringify({
+                    fileUrl: blobs.map(b => b.url).join(','),
+                    originalFilename: names.join(','),
+                    analysisType: 'drc',
+                    inputDataHash,
+                    // One label per file: the name of each curve in the results and the comparison.
+                    groups: datasets.map(d => d.label.trim()),
+                }),
             });
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || 'Failed to create job on the server.');
@@ -120,21 +161,17 @@ const LD50AnalysisPage: React.FC = () => {
             setIsFetchingLog(true); setJobIdBeingLogged(job.id);
             try {
                 const zip = await fetchAndUnzipIpfsArtifact(job.logData!.ipfsHash);
-
-                const metrics = await readZipJson(zip, "ld50_metrics.json");
-                const plotBase64 = await readZipImageB64(zip, "ld50_plot.png");
-
-                // Check for secure metadata
-                const metadata = await readZipJson(zip, "metadata.json");
+                // New artifacts hold the full worker output (ld50_results.json); older ones a
+                // metrics file and a PNG. Either is shown.
+                const { results, metadata } = await readLd50Artifact(zip);
+                if (!results) throw new Error("The artifact has no LD50 results.");
                 const secureDataInfo = metadata?.secure_data || null;
-
-                if (!metrics || !plotBase64) throw new Error("Artifact missing files.");
 
                 setViewedJob({
                     ...job,
                     metadata,
                     returnvalue: {
-                        results: { ...metrics, plot_b64: plotBase64 },
+                        results,
                         status: 'success',
                         secureDataInfo
                     }
@@ -169,24 +206,35 @@ const LD50AnalysisPage: React.FC = () => {
                     const project = projects.find(p => p.id === job.projectId);
                     if (!project) throw new Error("Project not found.");
 
-                    const results = job.returnvalue.results;
                     const inputHash = job.inputDataHash!;
-                    const rawMetrics = results?.results || results;
-                    // Handle legacy server-side PNG or generate client-side PNG from Invoka curve
-                    let plotBase64 = rawMetrics?.plot_b64?.split(',')[1] || results?.plot_b64?.split(',')[1] || null;
-                    if (!plotBase64 && rawMetrics?.samples?.[0]) {
-                        plotBase64 = await exportDoseResponsePlotBase64(rawMetrics.samples[0]);
+                    const fullResults = unwrapLd50Results(job.returnvalue?.results);
+                    if (!fullResults) throw new Error("This job has no results to log.");
+                    const { plot_b64: storedPlot, ...rawMetrics } = fullResults;
+                    // A server-drawn PNG (old R worker) or the curves drawn here.
+                    let plotBase64: string | null = typeof storedPlot === 'string'
+                        ? (storedPlot.split(',')[1] || storedPlot)
+                        : null;
+                    if (!plotBase64 && isModernDoseResponse(rawMetrics)) {
+                        plotBase64 = await exportDoseResponsePlotBase64(rawMetrics);
                     }
 
                     // 1. Secure Data Process (Using Hook)
                     let secureDataMeta = null;
-                    if (includeSecureData && validatedCsvData) {
-                        const encoder = new TextEncoder();
-                        const currentHash = await generateDataHash(validatedCsvData);
+                    if (includeSecureData && datasets.length > 0) {
+                        const currentHash = await hashDatasets(datasets);
 
                         if (currentHash === inputHash) {
+                            // One file: the CSV itself; several: a ZIP of the CSVs, named by label.
+                            let rawData: ArrayBuffer;
+                            if (datasets.length === 1) {
+                                rawData = new TextEncoder().encode(datasets[0].csv).buffer as ArrayBuffer;
+                            } else {
+                                const rawZip = new JSZip();
+                                datasets.forEach((d, i) => rawZip.file(`${i + 1}_${d.label.replace(/[\\/:*?"<>|,]+/g, ' ').trim()}.csv`, d.csv));
+                                rawData = await (await rawZip.generateAsync({ type: 'blob' })).arrayBuffer();
+                            }
                             secureDataMeta = await processSecureLog(
-                                encoder.encode(validatedCsvData).buffer,
+                                rawData,
                                 inputHash,
                                 { name: project.name, nft_id: project.nft_id },
                                 'ld50'
@@ -197,17 +245,34 @@ const LD50AnalysisPage: React.FC = () => {
                         }
                     }
 
-                    // 2. Create IPFS Artifact (Specific to LD50 files)
-                    const metricsJsonString = JSON.stringify(rawMetrics, null, 2);
+                    // 2. Create IPFS Artifact: the complete worker output (every file, LD10/50/90,
+                    // the curve comparison) plus a small metrics file older readers understand.
+                    const isModern = isModernDoseResponse(rawMetrics);
+                    const fullJsonString = JSON.stringify(rawMetrics, null, 2);
+                    const metricsJsonString = isModern
+                        ? JSON.stringify({
+                            ld50_estimate: rawMetrics.ld50_estimate ?? null,
+                            confidence_interval_lower: rawMetrics.confidence_interval_lower ?? null,
+                            confidence_interval_upper: rawMetrics.confidence_interval_upper ?? null,
+                            best_model: rawMetrics.best_model ?? null,
+                            slope: rawMetrics.slope ?? null,
+                            unit: rawMetrics.unit ?? null,
+                            summary: rawMetrics.summary ?? null,
+                            verdict: rawMetrics.comparison?.verdict?.text ?? null,
+                        }, null, 2)
+                        : fullJsonString;
                     const outputs = [
                         { filename: "ld50_metrics.json", hash_sha256: await generateDataHash(metricsJsonString) }
                     ];
+                    if (isModern) {
+                        outputs.push({ filename: "ld50_results.json", hash_sha256: await generateDataHash(fullJsonString) });
+                    }
                     if (plotBase64) {
                         outputs.unshift({ filename: "ld50_plot.png", hash_sha256: await generateDataHash(plotBase64) });
                     }
                     const metadata = {
-                        schema_version: "1.1.0",
-                        analysis_agent: "KintaGen LD50 Agent v2.0",
+                        schema_version: "1.2.0",
+                        analysis_agent: LD50_AGENT_NAME,
                         timestamp_utc: new Date().toISOString(),
                         input_data_hash_sha256: inputHash,
                         secure_data: secureDataMeta,
@@ -220,6 +285,7 @@ const LD50AnalysisPage: React.FC = () => {
                         zip.file("ld50_plot.png", plotBase64, { base64: true });
                     }
                     zip.file("ld50_metrics.json", metricsJsonString);
+                    if (isModern) zip.file("ld50_results.json", fullJsonString);
 
                     const zipFile = new File([await zip.generateAsync({ type: 'blob' })], `artifact.zip`);
                     const cid = await uploadFile(zipFile);
@@ -260,21 +326,21 @@ const LD50AnalysisPage: React.FC = () => {
             <div className="max-w-6xl mx-auto p-4 md:p-8">
                 <PageHeader
                     title="LD50 Dose-Response Analysis"
-                    subtitle="Upload dose-response data as CSV and estimate the LD50. Use Demo Mode to try it without a wallet, or pick one of your projects to log the result on-chain."
+                    subtitle="Upload one or more dose-response files to estimate LD10, LD50 and LD90; with 2+ files the curves are compared statistically. Use Demo Mode to try it without a wallet, or pick one of your projects to log the result on-chain."
                     info={
                         <InfoPopover title="What happens when you run it" align="center">
-                            <p>Your browser computes a SHA-256 hash of the CSV and uploads the file to cloud storage. The job is queued (QStash) and a Python worker fits a dose-response model.</p>
+                            <p>Your browser computes a SHA-256 hash of the data and uploads each file to cloud storage. The job is queued (QStash) and a Python worker fits probit and logit models to every file and, with 2+ files, tests whether the curves differ.</p>
                             <p>Results come back to this page. Nothing is recorded until you choose to log a result to a project: then the result files go to IPFS and an entry with the input hash and IPFS address is added to the project's Flow logbook.</p>
                         </InfoPopover>
                     }
                 />
 
                 <SecureModeBanner
-                    visible={!!validatedCsvData && selectedProjectId !== DEMO_PROJECT_ID}
+                    visible={datasets.length > 0 && selectedProjectId !== DEMO_PROJECT_ID}
                     checked={includeSecureData}
                     onChange={setIncludeSecureData}
                     hasIdentity={hasNostrIdentity}
-                    label="Secure Mode: encrypt the raw CSV with your Nostr key and keep it on IPFS, so only you can open it."
+                    label="Secure Mode: encrypt the input data (the CSV, or a ZIP of the CSVs) with your Nostr key and keep it on IPFS, so only you can open it."
                 />
 
                 <AnalysisSetupPanel
@@ -287,9 +353,8 @@ const LD50AnalysisPage: React.FC = () => {
                     isWebRReady={true}
                     webRInitMessage={'Server Ready'}
                     isAnalysisRunning={isAnalysisRunning}
-                    onDataValidated={setValidatedCsvData}
-                    onDataCleared={() => setValidatedCsvData(null)}
-                    validatedCsvData={validatedCsvData}
+                    datasets={datasets}
+                    onDatasetsChange={setDatasets}
                 />
 
                 {(pageError || txError) && (

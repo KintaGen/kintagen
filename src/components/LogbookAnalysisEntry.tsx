@@ -107,6 +107,14 @@ export const LogbookAnalysisEntry = ({ step }) => {
                         }
                     }
 
+                    // LD50: newer artifacts hold the full worker output (every file, LD10/50/90, comparison).
+                    if (agentType.includes('ld50')) {
+                        const fullLd50 = await readJson("ld50_results.json").catch(() => undefined);
+                        if (fullLd50 && typeof fullLd50 === 'object' && !Array.isArray(fullLd50)) {
+                            Object.assign(results, fullLd50);
+                        }
+                    }
+
                     // Reconstruct the 'job' object that the display components expect
                     const reconstructedJob = {
                         state: 'logged',
