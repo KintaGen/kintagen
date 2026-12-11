@@ -9,6 +9,9 @@ export interface ChartClick {
   curveNumber: number;
   x: number;
   y: number;
+  /** Index of the point in its trace, and the point's customdata (if the trace has any). */
+  pointIndex?: number;
+  customdata?: unknown;
 }
 
 export interface PlotlyChartHandle {
@@ -34,7 +37,12 @@ interface PlotAxis {
 }
 
 type ClickableElement = HTMLDivElement & {
-  on?: (event: string, handler: (e: { points?: { curveNumber: number; x: unknown; y: unknown }[] }) => void) => void;
+  on?: (
+    event: string,
+    handler: (e: {
+      points?: { curveNumber: number; x: unknown; y: unknown; pointIndex?: number; pointNumber?: number; customdata?: unknown }[];
+    }) => void
+  ) => void;
   removeAllListeners?: (event: string) => void;
   _fullLayout?: { xaxis?: PlotAxis; yaxis?: PlotAxis };
 };
@@ -131,7 +139,15 @@ export const PlotlyChart = forwardRef<PlotlyChartHandle, PlotlyChartProps>(
           if (!p || !clickRef.current) return;
           const x = Number(p.x);
           const y = Number(p.y);
-          if (Number.isFinite(x)) clickRef.current({ curveNumber: p.curveNumber, x, y });
+          if (Number.isFinite(x) || p.customdata !== undefined) {
+            clickRef.current({
+              curveNumber: p.curveNumber,
+              x,
+              y,
+              pointIndex: p.pointIndex ?? p.pointNumber,
+              customdata: p.customdata,
+            });
+          }
         });
       })();
 

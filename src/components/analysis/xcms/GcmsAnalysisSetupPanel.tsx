@@ -1,5 +1,6 @@
 import React from 'react';
 import { MzmlDataInput } from './MzmlDataInput';
+import { GcmsGroupAssignment, MAX_GCMS_FILES, groupsToSend } from './GcmsGroupAssignment';
 import { DEMO_PROJECT_ID } from '../../../types';
 import { type ProjectWithStringId } from '../../../types';
 
@@ -21,6 +22,9 @@ interface GcmsAnalysisSetupPanelProps {
   /** Library identification + PubChem lookups. */
   identify?: boolean;
   onIdentifyChange?: (value: boolean) => void;
+  /** Group label per selected file (same label = replicates); empty strings = no groups. */
+  fileGroups?: string[];
+  onFileGroupsChange?: (groups: string[]) => void;
 }
 
 const NOISE_MIN = 0.1;
@@ -40,11 +44,16 @@ export const GcmsAnalysisSetupPanel: React.FC<GcmsAnalysisSetupPanelProps> = ({
   onNoiseThresholdChange,
   identify = true,
   onIdentifyChange,
+  fileGroups = [],
+  onFileGroupsChange,
 }) => {
   const fileCount = selectedFileNames.length;
   const noise = Number.parseFloat(noiseThreshold);
   const noiseValid = Number.isFinite(noise) && noise >= NOISE_MIN && noise <= NOISE_MAX;
-  const canRunAnalysis = fileCount > 0 && noiseValid;
+  const tooManyFiles = fileCount > MAX_GCMS_FILES;
+  const anyGroup = fileGroups.slice(0, fileCount).some((g) => g.trim());
+  const groupsValid = !anyGroup || groupsToSend(fileGroups, fileCount) !== null;
+  const canRunAnalysis = fileCount > 0 && noiseValid && !tooManyFiles && groupsValid;
 
   return (
     <div className="space-y-6 mb-8">
@@ -61,8 +70,12 @@ export const GcmsAnalysisSetupPanel: React.FC<GcmsAnalysisSetupPanelProps> = ({
             Matches are putative: confirm them with a standard.
           </li>
           <li>
-            With 2 or more files: aligns retention times and compares the first two runs (TIC correlation, shared peaks,
-            spectral similarity, PCA).
+            With 2 or more files (up to {MAX_GCMS_FILES}): aligns retention times, compares every pair of runs (similarity,
+            clustering, PCA) and builds one peak table across all runs.
+          </li>
+          <li>
+            With replicate runs labelled by group: tests whether the groups differ (PERMANOVA) and which peaks differ
+            (t-test or ANOVA with false discovery rate control).
           </li>
         </ul>
         <p className="text-xs text-gray-500 mt-2">
@@ -92,6 +105,17 @@ export const GcmsAnalysisSetupPanel: React.FC<GcmsAnalysisSetupPanelProps> = ({
 
         {/* Panel 2: Data Input (Multiple Files) */}
         <MzmlDataInput onFilesSelected={onFilesSelected} selectedFileNames={selectedFileNames} />
+
+        {tooManyFiles && (
+          <div className="md:col-span-2 bg-red-900/40 border border-red-700 text-red-200 rounded-lg p-3 text-sm">
+            {fileCount} files selected: a comparison takes at most {MAX_GCMS_FILES} runs. Select fewer files.
+          </div>
+        )}
+
+        {/* Groups for statistics (2+ files) */}
+        {fileCount >= 2 && !tooManyFiles && onFileGroupsChange && (
+          <GcmsGroupAssignment fileNames={selectedFileNames} groups={fileGroups} onChange={onFileGroupsChange} />
+        )}
 
         {/* Panel 3: Settings */}
         <div className="md:col-span-2 bg-gray-700/50 p-4 rounded-lg">
@@ -130,7 +154,7 @@ export const GcmsAnalysisSetupPanel: React.FC<GcmsAnalysisSetupPanelProps> = ({
                 Identify compounds (library match + PubChem)
               </label>
               <p className="text-xs text-gray-500 mt-1">
-                Applies to the first file. Turn off for a faster run with peaks only.
+                Names the first file's peaks and the peaks of the cross-run table. Turn off for a faster run with peaks only.
               </p>
             </div>
           </div>

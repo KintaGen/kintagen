@@ -306,8 +306,133 @@ export interface GcmsAnalysisResults {
   mass_candidates?: MassCandidateEntry[];
   mass_search?: MassSearchInfo | null;
   comparison?: SampleComparison | null;
+  /** All-runs similarity, clustering and cross-sample feature table (2+ runs). */
+  multi_comparison?: MultiComparison | null;
+  /** Group tests (PERMANOVA, per-feature tests) when runs carry group labels. */
+  group_statistics?: GroupStatistics | null;
   spectral_library?: SpectralLibraryInfo | null;
   warnings?: string[];
+}
+
+/** One peak aligned across all runs. Arrays are in run order. */
+export interface GcmsFeature {
+  id: string;
+  rt_min: number;
+  rt_spread_min: number;
+  areas: number[];
+  detected: boolean[];
+  n_detected: number;
+  peak_numbers: (number | null)[];
+  base_peak_mz: number | null;
+  spectral_consistency: number | null;
+  name: string | null;
+  match_score: number | null;
+  name_source: string | null;
+}
+
+export interface PairwiseMetric {
+  key: string;
+  label: string;
+  description: string;
+  /** n x n, null where not available. */
+  matrix: (number | null)[][];
+}
+
+export interface MultiComparison {
+  sample_names: string[];
+  groups: string[] | null;
+  n_samples: number;
+  note: string | null;
+  feature_alignment: {
+    rt_tolerance_min: number;
+    min_spectral_cosine: number;
+    area_measure: string;
+    log_offset: number;
+  };
+  features: GcmsFeature[];
+  pairwise: PairwiseMetric[];
+  clustering: {
+    method?: string;
+    distance?: string;
+    order: number[];
+    dendrogram: { icoord: number[][]; dcoord: number[][] } | null;
+  };
+  pca: {
+    method: string;
+    explained_variance_ratio: [number, number];
+    scores: { sample_index: number; sample_name: string; group: string | null; pc1: number; pc2: number }[];
+  };
+  similarity_summary: string;
+}
+
+export type GroupVerdictLevel = "different" | "some_differences" | "no_evidence" | "underpowered" | "not_tested";
+
+export interface FeatureTestResult {
+  feature_id: string;
+  group_means: (number | null)[];
+  group_sds: (number | null)[];
+  group_detected: number[];
+  log2_fold_change: number | null;
+  fold_change_between: [string, string];
+  statistic: number | null;
+  p_value: number | null;
+  q_value: number | null;
+  neg_log10_p: number | null;
+  testable: boolean;
+  reason: string | null;
+  significant: boolean;
+}
+
+export interface GroupInfo {
+  name: string;
+  n: number;
+  sample_indices: number[];
+  samples: string[];
+  mean_within_distance: number | null;
+}
+
+export interface GroupStatistics {
+  status: "tested" | "not_tested";
+  groups: GroupInfo[];
+  design: {
+    group_sizes: number[];
+    distinct_partitions: number;
+    min_possible_p: number | null;
+    can_reach_alpha: boolean;
+    explanation: string;
+  } | null;
+  permanova: {
+    pseudo_f: number | null;
+    pseudo_f_infinite: boolean;
+    r_squared: number | null;
+    p_value: number | null;
+    permutations: number;
+    exact: boolean;
+    distinct_partitions: number;
+    min_possible_p: number | null;
+    note: string | null;
+    distance: string;
+  } | null;
+  feature_tests: {
+    test: string;
+    transform: string;
+    offset: number;
+    fold_change: string;
+    fdr_method: string;
+    alpha: number;
+    n_features: number;
+    n_tested: number;
+    n_not_testable: number;
+    n_significant: number;
+    enabled: boolean;
+  } | null;
+  feature_results: FeatureTestResult[];
+  verdict: {
+    level: GroupVerdictLevel;
+    headline: string;
+    details: string[];
+    caveats: string[];
+  };
 }
 
 /** Provenance of the local EI library used for identification. */

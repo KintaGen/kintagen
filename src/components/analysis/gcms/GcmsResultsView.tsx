@@ -6,6 +6,7 @@ import { ChromatogramPlot } from "./ChromatogramPlot";
 import { PeakDetail } from "./PeakDetail";
 import { PlotlyChart, type PlotlyChartHandle } from "./PlotlyChart";
 import { SampleComparisonStats } from "./SampleComparisonStats";
+import { MultiSampleStatistics } from "./MultiSampleStatistics";
 import { fx } from "./normalize";
 import { formatPpm, matchScore, pubchemSearchUrl } from "../../../utils/identification";
 import type {
@@ -267,6 +268,17 @@ export const GcmsResultsView: React.FC<GcmsResultsViewProps> = ({
 
   return (
     <div className="space-y-8">
+      {/* Are the samples different? (2+ runs: all-pairs similarity, group tests, feature table) */}
+      {results.multi_comparison && (
+        <div className="bg-gray-900/40 border border-gray-700 rounded-xl p-4 md:p-5">
+          <MultiSampleStatistics
+            multi={results.multi_comparison}
+            stats={results.group_statistics ?? null}
+            onShowPeak={(sampleIdx, peakNumber) => selectPeak(sampleIdx, peakNumber, true)}
+          />
+        </div>
+      )}
+
       {/* Sample Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {samples.map((s, idx) => (
@@ -359,7 +371,14 @@ export const GcmsResultsView: React.FC<GcmsResultsViewProps> = ({
 
       {/* Statistical Comparison & PCA (when 2+ samples) */}
       {results.comparison && (
-        <SampleComparisonStats comparison={results.comparison} />
+        <div className="space-y-2">
+          {samples.length > 2 && (
+            <p className="text-xs text-gray-400">
+              Detailed two-run view of the first two files. The section at the top covers all {samples.length} runs.
+            </p>
+          )}
+          <SampleComparisonStats comparison={results.comparison} />
+        </div>
       )}
 
       {/* Chromatograms */}

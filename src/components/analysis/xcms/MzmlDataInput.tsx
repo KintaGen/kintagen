@@ -51,7 +51,7 @@ export const MzmlDataInput: React.FC<MzmlDataInputProps> = ({ onFilesSelected, s
                 . Gzip-compressed .mzML.gz files are accepted too.
                 <br />
                 <br />
-                <strong>Tip:</strong> select 2 or more files to align and compare them.
+                <strong>Tip:</strong> select 2 to 10 files to align and compare them. Run each sample several times and give the replicates one group name to test whether samples differ.
               </div>
             )}
           </div>
@@ -60,7 +60,7 @@ export const MzmlDataInput: React.FC<MzmlDataInputProps> = ({ onFilesSelected, s
         <p className="text-sm text-gray-400 mb-4 text-center">
           One or more GC-MS runs (.mzML or .mzML.gz).
           <br />
-          <span className="text-xs text-gray-500">2+ files: the first two are compared.</span>
+          <span className="text-xs text-gray-500">2–10 files: all runs are compared; label replicates below for statistics.</span>
         </p>
       </div>
 

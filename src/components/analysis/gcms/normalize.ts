@@ -6,7 +6,12 @@
 // here is defensive: nothing is assumed to exist.
 import type {
   ChromatogramPoint,
+  FeatureTestResult,
   GcmsAnalysisResults,
+  GcmsFeature,
+  GroupStatistics,
+  GroupVerdictLevel,
+  MultiComparison,
   IntegratedPeakDetail,
   LibraryMatchEntry,
   MassCandidateEntry,
@@ -419,6 +424,183 @@ function comparison(v: unknown): SampleComparison | null {
   };
 }
 
+const optBool = (v: unknown): boolean => v === true;
+const numMatrix = (v: unknown, n: number): (number | null)[][] =>
+  Array.from({ length: n }, (_, i) => {
+    const row = arr(arr(v)[i]);
+    return Array.from({ length: n }, (_, j) => optNum(row[j]));
+  });
+
+/** All-runs similarity and the cross-sample feature table; null when absent or malformed. */
+function multiComparison(v: unknown): MultiComparison | null {
+  if (!isObj(v)) return null;
+  const names = arr(v.sample_names).map((x, i) => str(x, `Sample ${i + 1}`));
+  const n = names.length;
+  if (n < 2) return null;
+  const groupsRaw = arr(v.groups);
+  const groups = groupsRaw.length === n ? groupsRaw.map((g) => str(g)) : null;
+  const fa = isObj(v.feature_alignment) ? v.feature_alignment : {};
+  const cl = isObj(v.clustering) ? v.clustering : {};
+  const order = arr(cl.order).filter(isNum);
+  const dendro = isObj(cl.dendrogram) ? cl.dendrogram : null;
+  const pca = isObj(v.pca) ? v.pca : {};
+  const evr = arr(pca.explained_variance_ratio);
+  const features: GcmsFeature[] = arr(v.features)
+    .filter(isObj)
+    .map((f, k) => ({
+      id: str(f.id, `F${k + 1}`),
+      rt_min: num(f.rt_min, NaN),
+      rt_spread_min: num(f.rt_spread_min),
+      areas: Array.from({ length: n }, (_, i) => num(arr(f.areas)[i])),
+      detected: Array.from({ length: n }, (_, i) => Boolean(arr(f.detected)[i])),
+      n_detected: num(f.n_detected),
+      peak_numbers: Array.from({ length: n }, (_, i) => optNum(arr(f.peak_numbers)[i])),
+      base_peak_mz: optNum(f.base_peak_mz),
+      spectral_consistency: optNum(f.spectral_consistency),
+      name: optStr(f.name),
+      match_score: optNum(f.match_score),
+      name_source: optStr(f.name_source),
+    }))
+    .filter((f) => Number.isFinite(f.rt_min));
+  return {
+    sample_names: names,
+    groups,
+    n_samples: n,
+    note: optStr(v.note),
+    feature_alignment: {
+      rt_tolerance_min: num(fa.rt_tolerance_min, NaN),
+      min_spectral_cosine: num(fa.min_spectral_cosine, NaN),
+      area_measure: str(fa.area_measure, 'area %'),
+      log_offset: num(fa.log_offset, NaN),
+    },
+    features,
+    pairwise: arr(v.pairwise)
+      .filter(isObj)
+      .map((m) => ({
+        key: str(m.key),
+        label: str(m.label, str(m.key)),
+        description: str(m.description),
+        matrix: numMatrix(m.matrix, n),
+      })),
+    clustering: {
+      method: optStr(cl.method) ?? undefined,
+      distance: optStr(cl.distance) ?? undefined,
+      order: order.length === n ? order : names.map((_, i) => i),
+      dendrogram:
+        dendro && arr(dendro.icoord).length > 0
+          ? {
+              icoord: arr(dendro.icoord).map((r) => arr(r).map((x) => num(x))),
+              dcoord: arr(dendro.dcoord).map((r) => arr(r).map((x) => num(x))),
+            }
+          : null,
+    },
+    pca: {
+      method: str(pca.method),
+      explained_variance_ratio: [num(evr[0], NaN), num(evr[1], NaN)],
+      scores: arr(pca.scores)
+        .filter(isObj)
+        .map((s) => ({
+          sample_index: num(s.sample_index),
+          sample_name: str(s.sample_name),
+          group: optStr(s.group),
+          pc1: num(s.pc1, NaN),
+          pc2: num(s.pc2, NaN),
+        })),
+    },
+    similarity_summary: str(v.similarity_summary),
+  };
+}
+
+const VERDICT_LEVELS: GroupVerdictLevel[] = ['different', 'some_differences', 'no_evidence', 'underpowered', 'not_tested'];
+
+/** Group tests; null when absent or malformed. */
+function groupStatistics(v: unknown): GroupStatistics | null {
+  if (!isObj(v)) return null;
+  const verdict = isObj(v.verdict) ? v.verdict : {};
+  const level = VERDICT_LEVELS.find((l) => l === verdict.level) ?? 'not_tested';
+  const design = isObj(v.design) ? v.design : null;
+  const perm = isObj(v.permanova) ? v.permanova : null;
+  const ft = isObj(v.feature_tests) ? v.feature_tests : null;
+  const strings = (x: unknown) => arr(x).filter((s): s is string => typeof s === 'string');
+  const results: FeatureTestResult[] = arr(v.feature_results)
+    .filter(isObj)
+    .map((r) => {
+      const between = arr(r.fold_change_between);
+      return {
+        feature_id: str(r.feature_id),
+        group_means: arr(r.group_means).map(optNum),
+        group_sds: arr(r.group_sds).map(optNum),
+        group_detected: arr(r.group_detected).map((x) => num(x)),
+        log2_fold_change: optNum(r.log2_fold_change),
+        fold_change_between: [str(between[0]), str(between[1])] as [string, string],
+        statistic: optNum(r.statistic),
+        p_value: optNum(r.p_value),
+        q_value: optNum(r.q_value),
+        neg_log10_p: optNum(r.neg_log10_p),
+        testable: optBool(r.testable),
+        reason: optStr(r.reason),
+        significant: optBool(r.significant),
+      };
+    });
+  return {
+    status: v.status === 'tested' ? 'tested' : 'not_tested',
+    groups: arr(v.groups)
+      .filter(isObj)
+      .map((g) => ({
+        name: str(g.name),
+        n: num(g.n),
+        sample_indices: arr(g.sample_indices).filter(isNum),
+        samples: strings(g.samples),
+        mean_within_distance: optNum(g.mean_within_distance),
+      })),
+    design: design
+      ? {
+          group_sizes: arr(design.group_sizes).filter(isNum),
+          distinct_partitions: num(design.distinct_partitions),
+          min_possible_p: optNum(design.min_possible_p),
+          can_reach_alpha: optBool(design.can_reach_alpha),
+          explanation: str(design.explanation),
+        }
+      : null,
+    permanova: perm
+      ? {
+          pseudo_f: optNum(perm.pseudo_f),
+          pseudo_f_infinite: optBool(perm.pseudo_f_infinite),
+          r_squared: optNum(perm.r_squared),
+          p_value: optNum(perm.p_value),
+          permutations: num(perm.permutations),
+          exact: optBool(perm.exact),
+          distinct_partitions: num(perm.distinct_partitions),
+          min_possible_p: optNum(perm.min_possible_p),
+          note: optStr(perm.note),
+          distance: str(perm.distance, 'Bray-Curtis'),
+        }
+      : null,
+    feature_tests: ft
+      ? {
+          test: str(ft.test),
+          transform: str(ft.transform),
+          offset: num(ft.offset, NaN),
+          fold_change: str(ft.fold_change),
+          fdr_method: str(ft.fdr_method, 'Benjamini-Hochberg'),
+          alpha: num(ft.alpha, 0.05),
+          n_features: num(ft.n_features),
+          n_tested: num(ft.n_tested),
+          n_not_testable: num(ft.n_not_testable),
+          n_significant: num(ft.n_significant),
+          enabled: optBool(ft.enabled),
+        }
+      : null,
+    feature_results: results,
+    verdict: {
+      level,
+      headline: str(verdict.headline),
+      details: strings(verdict.details),
+      caveats: strings(verdict.caveats),
+    },
+  };
+}
+
 /**
  * True for results from the Python worker (Invoka shape), even when only the reduced
  * IPFS artifact was kept. Old R-worker results return false and use the legacy view.
@@ -433,6 +615,7 @@ export function isModernGcmsResults(raw: unknown): boolean {
     return true;
   }
   if (isObj(raw.comparison) && isObj(raw.comparison.tic_metrics)) return true;
+  if (isObj(raw.multi_comparison)) return true;
   return false;
 }
 
@@ -477,6 +660,8 @@ export function normalizeGcmsResults(raw: unknown): GcmsAnalysisResults {
         }
       : null,
     comparison: comparison(r.comparison),
+    multi_comparison: multiComparison(r.multi_comparison),
+    group_statistics: groupStatistics(r.group_statistics),
     spectral_library: isObj(r.spectral_library)
       ? {
           available: Boolean(r.spectral_library.available),
