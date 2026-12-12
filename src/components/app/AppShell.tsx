@@ -35,7 +35,9 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <FlowProvider config={flowConfig as never} flowJson={flowJson}>
+      {/* colorMode is fixed: "system" reads the OS theme only in the browser, so the server rendered
+          Flow's Connect button light and the browser dark (hydration mismatch). The app is always dark. */}
+      <FlowProvider config={flowConfig as never} flowJson={flowJson} colorMode="dark">
         <NostrProvider>
           <JobProvider>
             <LegacyHashRedirect />
