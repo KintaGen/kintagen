@@ -163,6 +163,11 @@ const ProfilePage: React.FC = () => {
                     </div>
                 )}
                 <div className="mt-6"><ConnectWalletPrompt /></div>
+                {pubkey && (
+                    <div className="mt-8 max-w-3xl bg-gray-800 p-4 sm:p-6 rounded-xl border border-gray-700/60 shadow-card min-w-0">
+                        <DataSharingPanel />
+                    </div>
+                )}
             </div>
         );
     }

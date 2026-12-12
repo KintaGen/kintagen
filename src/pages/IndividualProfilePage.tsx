@@ -182,7 +182,7 @@ const IndividualProfilePage: React.FC = () => {
         <div className="mt-6 mb-4 flex gap-1 rounded-xl border border-gray-700/50 bg-gray-900/70 p-1">
           {([
             ['projects', `Projects (${ownedNfts.length})`],
-            ['datasets', `Encrypted datasets (${datasets.length})`],
+            ['datasets', `Datasets (${datasets.length})`],
           ] as const).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTab(id)}
               className={`flex-1 rounded-lg px-2 py-2 text-sm font-medium ${tab === id ? 'bg-purple-600 text-white' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white'}`}>

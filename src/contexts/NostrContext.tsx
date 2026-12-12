@@ -678,12 +678,9 @@ export const NostrProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return undefined;
   }, [cachedProfiles, queueProfileFetch]);
 
-  // Close relay connections when the provider unmounts.
-  useEffect(() => {
-    return () => {
-      pool.close(PROFILE_RELAYS);
-    };
-  }, [pool]);
+  // The provider lives as long as the app, so the pool is not closed on unmount: in React
+  // StrictMode (dev) the simulated unmount would kill connections that are still opening and
+  // mark every relay as failed. Idle connections are closed by the pool itself.
 
 
   // --- Encrypted Direct Messages (NIP-04) for data sharing ---
