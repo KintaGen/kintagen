@@ -97,9 +97,9 @@ export async function POST(request: Request) {
       });
 
     return json({ message: 'Job accepted.', jobId }, 202);
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error in /api/jobs/create:', error);
-    const statusCode = error?.httpCode || 500;
-    return json({ error: error?.message || 'Internal Server Error' }, statusCode);
+    const { httpCode, message } = (error ?? {}) as { httpCode?: number; message?: string };
+    return json({ error: message || 'Internal Server Error' }, httpCode || 500);
   }
 }

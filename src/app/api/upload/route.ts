@@ -24,11 +24,11 @@ export async function POST(request: Request) {
       return json({ error: "Bad Request: 'fileData' (base64) and 'fileName' are required." }, 400);
     }
 
-    const file = new File([Buffer.from(fileData, 'base64')], String(fileName));
+    const file = new File([Buffer.from(String(fileData), 'base64')], String(fileName));
     const uploadResult = await pinata.upload.public.file(file, { metadata: { name: String(fileName) } });
     return json(uploadResult);
-  } catch (error: any) {
+  } catch (error) {
     console.error('Pinata upload failed:', error);
-    return json({ error: 'An unknown error occurred during upload.', details: error?.message }, 500);
+    return json({ error: 'An unknown error occurred during upload.', details: (error as Error)?.message }, 500);
   }
 }

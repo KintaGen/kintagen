@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   if (isFailureCallback) {
     let workerReply = '';
     try {
-      workerReply = Buffer.from(body.body || '', 'base64').toString('utf8').slice(0, 200);
+      workerReply = Buffer.from(String(body.body || ''), 'base64').toString('utf8').slice(0, 200);
     } catch {
       /* ignore */
     }
