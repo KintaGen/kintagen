@@ -1,7 +1,7 @@
 // Results view for GC-MS reports from the old R worker (logged on IPFS/Flow before the
 // Python worker). Kept as it was: FID-style chromatogram, top-50 table, mass spectra grid.
 import React, { useMemo } from 'react';
-import BasePlot from 'react-plotly.js';
+import { PlotlyChart } from '../gcms/PlotlyChart';
 import type { Layout, Data } from 'plotly.js';
 import { FidChromatogramPlot, type PlotRef as ChromatogramPlotRef } from './FidChromatogramPlot';
 import { MassSpectraDisplay, type MassSpectraPlotRef } from './MassSpectraDisplay';
@@ -33,6 +33,18 @@ interface LegacyGcmsResultsProps {
   chromatogramPlotRef: React.Ref<ChromatogramPlotRef>;
   msPlotRef: React.Ref<MassSpectraPlotRef>;
 }
+
+/** Constant, so the chart is not redrawn on every render. */
+const alignmentLayout: Partial<Layout> = {
+  title: { text: 'Retention Time Deviation (Alignment)' },
+  xaxis: { title: { text: 'Retention Time (min)' }, showgrid: true, gridcolor: '#f3f4f6' },
+  yaxis: { title: { text: 'Deviation (seconds)' }, showgrid: true, gridcolor: '#f3f4f6' },
+  paper_bgcolor: 'white',
+  plot_bgcolor: 'white',
+  margin: { l: 50, r: 20, t: 40, b: 40 },
+  showlegend: true,
+  legend: { orientation: 'h', y: -0.2 },
+};
 
 export const LegacyGcmsResults: React.FC<LegacyGcmsResultsProps> = ({ results, chromatogramPlotRef, msPlotRef }) => {
   const fullQuantReportData = useMemo(() => legacyQuantWithIds(results), [results]);
@@ -80,17 +92,6 @@ export const LegacyGcmsResults: React.FC<LegacyGcmsResultsProps> = ({ results, c
     [alignmentData]
   );
 
-  const alignmentLayout: Partial<Layout> = {
-    title: { text: 'Retention Time Deviation (Alignment)' },
-    xaxis: { title: { text: 'Retention Time (min)' }, showgrid: true, gridcolor: '#f3f4f6' },
-    yaxis: { title: { text: 'Deviation (seconds)' }, showgrid: true, gridcolor: '#f3f4f6' },
-    paper_bgcolor: 'white',
-    plot_bgcolor: 'white',
-    height: 350,
-    margin: { l: 50, r: 20, t: 40, b: 40 },
-    showlegend: true,
-    legend: { orientation: 'h', y: -0.2 },
-  };
 
   const hasChromatogram = smoothedData.length > 0 || multiFileChromatograms.length > 0;
 
@@ -101,14 +102,9 @@ export const LegacyGcmsResults: React.FC<LegacyGcmsResultsProps> = ({ results, c
       </p>
 
       {alignmentData.length > 1 && (
-        <div className="mb-8 bg-white rounded-lg p-4 shadow-sm border border-gray-600">
+        <div className="mb-8 bg-white rounded-lg p-2 sm:p-4 shadow-sm border border-gray-600">
           <h3 className="text-lg font-semibold mb-2 text-gray-800">File Alignment (Deviation)</h3>
-          <BasePlot
-            data={alignmentPlotData}
-            layout={alignmentLayout}
-            config={{ responsive: true, displaylogo: false }}
-            style={{ width: '100%' }}
-          />
+          <PlotlyChart data={alignmentPlotData} layout={alignmentLayout} className="h-[350px] w-full" />
         </div>
       )}
 

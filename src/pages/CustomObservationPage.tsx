@@ -1,6 +1,4 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { XCircleIcon, PlusIcon, TrashIcon, PhotoIcon, ArrowUpOnSquareIcon } from '@heroicons/react/24/solid';
 import JSZip from 'jszip';
 
@@ -22,7 +20,6 @@ import InfoPopover from '../components/InfoPopover';
 export const DEMO_PROJECT_ID = 'demo-project';
 
 const CustomObservationPage: React.FC = () => {
-  usePageTitle('Field Observations - KintaGen');
 
   // --- State ---
   const { projects, isLoading: isLoadingProjects, refetchProjects } = useOwnedNftProjects();
@@ -228,9 +225,6 @@ const CustomObservationPage: React.FC = () => {
 
   return (
     <>
-      <Helmet>
-        <title>Field Observations - KintaGen</title>
-      </Helmet>
       
       <div className="max-w-5xl mx-auto p-4 md:p-8">
         <PageHeader

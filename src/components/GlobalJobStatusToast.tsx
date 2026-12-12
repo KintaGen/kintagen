@@ -27,10 +27,10 @@ const GlobalJobStatusToast: React.FC<Props> = ({ jobs }) => {
 
   return (
     <div 
-      className="fixed bottom-4 right-4 z-50 w-full max-w-sm p-4 bg-gray-800 border border-blue-500/50 rounded-lg shadow-2xl animate-pulse-border"
+      className="fixed bottom-4 left-4 right-4 z-50 sm:left-auto sm:w-full max-w-sm p-4 bg-gray-800 border border-blue-500/50 rounded-lg shadow-2xl animate-pulse-border"
     >
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h3 className="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
           <ArrowPathIcon className="h-5 w-5 animate-spin text-blue-400" />
           Analysis in Progress
         </h3>
@@ -43,7 +43,7 @@ const GlobalJobStatusToast: React.FC<Props> = ({ jobs }) => {
         <p className="text-white font-bold truncate" title={activeJob.label}>
           {activeJob.label}
         </p>
-        <p className="text-sm text-gray-400 font-mono" title={activeJob.id}>
+        <p className="text-sm text-gray-400 font-mono break-all" title={activeJob.id}>
           Job ID: {activeJob.id}
         </p>
       </div>

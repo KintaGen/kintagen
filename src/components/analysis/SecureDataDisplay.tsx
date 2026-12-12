@@ -2,7 +2,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   LockClosedIcon,
-  DocumentDuplicateIcon,
   ArrowPathIcon,     // For loading state
   ArrowDownTrayIcon, // For download button
   CheckCircleIcon,   // For downloaded state
@@ -12,6 +11,7 @@ import { useNostr, NOSTR_APP_TAG, NOSTR_SHARING_DATA_OP_TAG, NOSTR_SHARE_DATA_OP
 import { useSecureLog } from '../../hooks/useSecureLog'; // Import useSecureLog
 import { useFlowCurrentUser } from '@onflow/react-sdk';
 import InfoPopover from '../InfoPopover';
+import { HashText } from '../ui/HashText';
 
 export interface SecureDataInfo {
   nostr_event_id: string; // The event ID of the original data event
@@ -28,7 +28,6 @@ interface SecureDataDisplayProps {
 }
 
 const SecureDataDisplay: React.FC<SecureDataDisplayProps> = ({ secureDataInfo }) => {
-  const [copied, setCopied] = useState<boolean>(false);
   const [permissionRequested, setPermissionRequested] = useState<boolean>(false); // Our request for access
   const [requestStatus, setRequestStatus] = useState<'idle' | 'pending' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -192,12 +191,6 @@ const SecureDataDisplay: React.FC<SecureDataDisplayProps> = ({ secureDataInfo })
   ]);
 
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const onRequestPermission = async () => {
     if (!currentUserPubkey) {
       if (!flowUser?.loggedIn) {
@@ -292,7 +285,7 @@ const SecureDataDisplay: React.FC<SecureDataDisplayProps> = ({ secureDataInfo })
   const isOwner = currentUserPubkey === secureDataInfo.nostr_pubkey;
 
   return (
-    <div className="bg-gray-800 p-6 rounded-lg shadow-lg">
+    <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg">
       <h3 className="text-lg font-semibold mb-4 text-gray-200 flex items-center gap-2">
         <LockClosedIcon className="h-6 w-6 text-blue-400" /> Encrypted Raw Data
         <InfoPopover title="How access to raw data works" align="right">
@@ -301,49 +294,31 @@ const SecureDataDisplay: React.FC<SecureDataDisplayProps> = ({ secureDataInfo })
         </InfoPopover>
       </h3>
 
-      <div className="bg-gray-900/50 p-4 rounded-lg text-sm space-y-3">
+      <div className="bg-gray-900/50 p-3 sm:p-4 rounded-lg text-sm space-y-3">
         <p className="text-gray-300">
           The raw input for this log entry is stored encrypted on IPFS. Only the owner, and people they share it with, can open it.
         </p>
 
         <div className="space-y-2">
-          <div className="flex items-center">
-            <strong className="text-gray-400 w-28 flex-shrink-0">Encryption:</strong>
-            <span className="font-mono text-cyan-300">{secureDataInfo.encryption_algo}</span>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <strong className="text-gray-400 sm:w-28 flex-shrink-0">Encryption:</strong>
+            <span className="font-mono text-cyan-300 break-all">{secureDataInfo.encryption_algo}</span>
           </div>
 
-          <div className="flex items-start">
-            <strong className="text-gray-400 w-28 flex-shrink-0">IPFS CID:</strong>
-            <span className="font-mono text-xs text-cyan-300 break-all ml-2 flex-grow">
-              {secureDataInfo.ipfs_cid || 'N/A'}
-            </span>
-            <button
-              onClick={() => handleCopy(secureDataInfo.ipfs_cid)}
-              className="ml-2 p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-white transition-colors"
-              title="Copy IPFS CID"
-            >
-              <DocumentDuplicateIcon className="h-4 w-4" />
-            </button>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2">
+            <strong className="text-gray-400 sm:w-28 flex-shrink-0">IPFS CID:</strong>
+            <HashText value={secureDataInfo.ipfs_cid} label="IPFS CID" textClassName="text-xs text-cyan-300" />
           </div>
 
-          <div className="flex items-start">
-            <strong className="text-gray-400 w-28 flex-shrink-0">Owner Pubkey:</strong>
-            <span className="font-mono text-xs text-cyan-300 break-all ml-2 flex-grow">
-              {secureDataInfo.nostr_pubkey || 'N/A'}
-            </span>
-            <button
-              onClick={() => handleCopy(secureDataInfo.nostr_pubkey)}
-              className="ml-2 p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-white transition-colors"
-              title="Copy Owner Pubkey"
-            >
-              <DocumentDuplicateIcon className="h-4 w-4" />
-            </button>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2">
+            <strong className="text-gray-400 sm:w-28 flex-shrink-0">Owner Pubkey:</strong>
+            <HashText value={secureDataInfo.nostr_pubkey} label="owner pubkey" textClassName="text-xs text-cyan-300" />
           </div>
 
           {secureDataInfo.storage_type && (
-            <div className="flex items-start">
-              <strong className="text-gray-400 w-28 flex-shrink-0">Storage Type:</strong>
-              <span className="font-mono text-xs text-cyan-300 break-all ml-2 flex-grow">
+            <div className="flex flex-wrap items-start gap-x-2">
+              <strong className="text-gray-400 sm:w-28 flex-shrink-0">Storage Type:</strong>
+              <span className="font-mono text-xs text-cyan-300 break-all">
                 {secureDataInfo.storage_type}
               </span>
             </div>

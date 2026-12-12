@@ -1,8 +1,6 @@
 import React from 'react';
 import type { Variants } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { motion } from 'framer-motion';
 import {
   BeakerIcon,
@@ -77,18 +75,9 @@ const SectionHeader: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 );
 
 const HomePage: React.FC = () => {
-  usePageTitle('KintaGen - Verifiable Logbook for Research');
 
   return (
     <>
-      <Helmet>
-        <title>KintaGen - Verifiable Logbook for Research</title>
-        <meta name="description" content="KintaGen creates an unbreakable, on-chain link between your local datasets, your analysis, and your results." />
-        <meta name="keywords" content="research, data integrity, blockchain, provenance, verifiable logbook, scientific research" />
-        <meta property="og:title" content="KintaGen - Verifiable Logbook for Research" />
-        <meta property="og:description" content="Your data stays with you. KintaGen creates an unbreakable, on-chain link between your local datasets, your analysis, and your results." />
-        <meta property="og:type" content="website" />
-      </Helmet>
 
       <div className="max-w-6xl mx-auto">
 

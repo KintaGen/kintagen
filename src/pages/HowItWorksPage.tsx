@@ -1,9 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import clsx from 'clsx';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { useNostr } from '../contexts/NostrContext';
 import { ROLES, REQUIREMENTS } from '../components/howitworks/roles';
 import PageHeader from '../components/PageHeader';
@@ -24,7 +22,6 @@ const LEVEL_STYLE: Record<string, string> = {
 };
 
 const HowItWorksPage: React.FC = () => {
-  usePageTitle('How KintaGen works');
   const location = useLocation();
   const { openNostrLoginModal, pubkey } = useNostr();
 
@@ -38,10 +35,6 @@ const HowItWorksPage: React.FC = () => {
 
   return (
     <>
-      <Helmet>
-        <title>How KintaGen works</title>
-        <meta name="description" content="What Nostr, the Flow blockchain, IPFS and the analysis worker each do in KintaGen." />
-      </Helmet>
 
       <div className="max-w-5xl mx-auto p-4 md:p-8">
         <PageHeader

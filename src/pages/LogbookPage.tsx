@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useNftStory } from '../flow/kintagen-nft';
 import { useFlowConfig } from '@onflow/react-sdk';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
+import { PageSeo } from '../components/seo/RouteSeo';
 import { ArrowLeftIcon, ClockIcon, BeakerIcon, ArrowTopRightOnSquareIcon, CameraIcon } from '@heroicons/react/24/solid';
 
 // Components
@@ -15,6 +14,7 @@ import ProfileCard from '../components/profiles/ProfileCard';
 import { useNostr, type NostrProfile } from '../contexts/NostrContext';
 import { ipfsUrl } from '../utils/ipfsGateway';
 import InfoPopover from '../components/InfoPopover';
+import { HashText } from '../components/ui/HashText';
 
 const LogbookPage = () => {
   const { ownerAddress, nftId } = useParams();
@@ -34,8 +34,7 @@ const LogbookPage = () => {
     ownerAddress: ownerAddress,
   });
 
-  const pageTitle = projectName ? `${projectName} - KintaGen Logbook` : 'Logbook - KintaGen';
-  usePageTitle(pageTitle);
+  const pageTitle = projectName ? `${projectName} - KintaGen logbook` : undefined;
 
   // Effect to fetch the owner's Nostr profile
   useEffect(() => {
@@ -74,7 +73,6 @@ const LogbookPage = () => {
   if (isLoading) {
     return (
       <>
-        <Helmet><title>Loading Logbook...</title></Helmet>
         <div className="text-white text-center p-10">Loading NFT Logbook...</div>
       </>
     );
@@ -84,7 +82,7 @@ const LogbookPage = () => {
   if (error) {
     return (
        <>
-        <Helmet><title>Error</title></Helmet>
+        <PageSeo noindex />
         <div className="text-red-400 text-center p-10">Error fetching NFT data: {error.message}</div>
       </>
     );
@@ -94,21 +92,25 @@ const LogbookPage = () => {
   if (!story || story.length === 0) {
     return (
       <>
-        <Helmet><title>Logbook Not Found</title></Helmet>
+        <PageSeo title="Logbook not found - KintaGen" noindex />
         <div className="text-gray-400 text-center p-10">No log history found for this NFT.</div>
       </>
     );
   }
 
   return (
-    <div className="bg-gray-900 min-h-screen text-white p-4 sm:p-6 lg:p-8">
-      <Helmet>
-        <title>{pageTitle}</title>
-        <meta name="description" content={`On-chain logbook for ${projectName || 'this project'}.`} />
-      </Helmet>
+    <div className="bg-gray-900 min-h-screen text-white sm:p-2 lg:p-4">
+      <PageSeo
+        title={pageTitle}
+        description={
+          projectName
+            ? `Public, append-only on-chain logbook of the research project "${projectName}" on Flow: ${story.length} entr${story.length === 1 ? 'y' : 'ies'} with IPFS results and input hashes.`
+            : undefined
+        }
+      />
 
       <div className="max-w-4xl mx-auto">
-        <div className="mb-6 flex justify-between items-center"> {/* Adjusted for back button and profile */}
+        <div className="mb-6 flex flex-wrap justify-between items-center gap-2"> {/* Adjusted for back button and profile */}
           <Link to="/projects" className="inline-flex items-center text-cyan-400 hover:text-cyan-300 transition-colors">
             <ArrowLeftIcon className="h-5 w-5 mr-2" />
             Back to All Projects
@@ -158,10 +160,10 @@ const LogbookPage = () => {
                     alt={step.title}
                     className="w-full h-auto max-h-80 object-cover"
                   />
-                  <div className="p-6">
-                    <div className="flex items-center justify-between">
-                      <h1 className="text-xl font-bold flex items-center gap-3">
-                        <BeakerIcon className="h-6 w-6 text-cyan-400" />
+                  <div className="p-4 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <h1 className="min-w-0 text-xl font-bold flex items-center gap-3 break-words">
+                        <BeakerIcon className="h-6 w-6 shrink-0 text-cyan-400" />
                         {projectName}
                       </h1>
 
@@ -176,7 +178,14 @@ const LogbookPage = () => {
                       </a>
                     </div>
 
-                    <p className="text-gray-300 mt-2 text-sm">{step.description}</p>
+                    <p className="text-gray-300 mt-2 text-sm break-words [overflow-wrap:anywhere]">{step.description}</p>
+                    {ownerAddress && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
+                        Owner:
+                        <HashText value={ownerAddress} label="owner address" fullFrom="sm" textClassName="text-xs text-gray-300" />
+                        {nftId && <span>· NFT #{nftId}</span>}
+                      </p>
+                    )}
                     <p className="text-xs text-gray-500 mt-3 flex items-center gap-1.5">
                       <ClockIcon className="h-3 w-3" />
                       Minted: {new Date(parseFloat(step.timestamp) * 1000).toLocaleString()}
@@ -199,13 +208,13 @@ const LogbookPage = () => {
               };
 
               return (
-                <div key={index} className="relative pl-4 md:pl-0">
+                <div key={index} className="relative">
                   {/* Timeline Line (Visual Connector) */}
                   <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-gray-700 md:-left-8 hidden md:block"></div>
 
                   <div className="bg-gray-800 rounded-lg shadow-lg border border-gray-700 overflow-hidden">
                     {/* Header Bar */}
-                    <div className="bg-gray-800/50 p-4 border-b border-gray-700 flex justify-between items-center">
+                    <div className="bg-gray-800/50 p-3 sm:p-4 border-b border-gray-700 flex flex-wrap justify-between items-center gap-2">
                       <div className="flex items-center gap-2 text-green-400">
                         <CameraIcon className="h-5 w-5" />
                         <span className="font-semibold text-sm uppercase tracking-wider">Field Observation</span>
@@ -217,8 +226,8 @@ const LogbookPage = () => {
                     </div>
 
                     {/* NEW LAYOUT: Display and Map Side-by-Side */}
-                    <div className="p-4 space-y-4">
-                        <div>
+                    <div className="p-3 sm:p-4 space-y-4 min-w-0">
+                        <div className="min-w-0">
                             <CustomObservationDisplay job={mockJob} />
                         </div>
                         <div>
@@ -233,7 +242,7 @@ const LogbookPage = () => {
 
             // --- ENTRY 2B: Standard Analysis (LD50, GCMS, etc) ---
             return (
-              <div key={index} className="relative pl-4 md:pl-0">
+              <div key={index} className="relative min-w-0">
                  {/* Timeline Line */}
                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-gray-700 md:-left-8 hidden md:block"></div>
                  <LogbookAnalysisEntry step={step} /> {/* Pass secureData to LogbookAnalysisEntry */}

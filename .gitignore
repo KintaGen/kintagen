@@ -30,7 +30,10 @@ dist-ssr
 .env*.local
 
 
-#Public folder (only the bundled examples are tracked)
+#Public folder (only the bundled examples and the SEO files are tracked)
 
 public/*
 !public/examples/
+!public/robots.txt
+!public/sitemap.xml
+!public/og-image.png

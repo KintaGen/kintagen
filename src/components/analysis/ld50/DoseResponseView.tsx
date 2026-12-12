@@ -148,7 +148,7 @@ function VerdictBanner({ comparison }: { comparison: CurveComparison }) {
     ? 'border-emerald-700/70 bg-emerald-950/40'
     : 'border-sky-800/70 bg-sky-950/30';
   return (
-    <section className={`rounded-lg border p-5 ${tone}`}>
+    <section className={`rounded-lg border p-3 sm:p-5 ${tone}`}>
       <div className="text-[11px] uppercase tracking-wide text-gray-400">
         Statistical comparison of {comparison.k ?? comparison.samples.length} curves
       </div>
@@ -330,7 +330,7 @@ function ComparisonSection({ results, chartRef }: {
         </div>
       )}
 
-      <section className="space-y-3 rounded-lg bg-gray-800 p-5">
+      <section className="space-y-3 rounded-lg bg-gray-800 p-3 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-semibold text-white">All curves</h3>
@@ -348,7 +348,7 @@ function ComparisonSection({ results, chartRef }: {
         </div>
       </section>
 
-      <section className="space-y-3 rounded-lg bg-gray-800 p-5">
+      <section className="space-y-3 rounded-lg bg-gray-800 p-3 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-semibold text-white">{effectName(prefix, level)} by file, with 95% CI</h3>
@@ -364,7 +364,7 @@ function ComparisonSection({ results, chartRef }: {
       </section>
 
       {hasStats && (
-        <section className="space-y-5 rounded-lg bg-gray-800 p-5">
+        <section className="space-y-5 rounded-lg bg-gray-800 p-3 sm:p-5">
           <div>
             <h3 className="font-semibold text-white">Are the curves different?</h3>
             <p className="mt-1 text-xs text-gray-400">
@@ -448,7 +448,7 @@ function ComparisonSection({ results, chartRef }: {
       )}
 
       {!hasStats && comparison.samples?.length > 1 && (
-        <section className="rounded-lg bg-gray-800 p-5">
+        <section className="rounded-lg bg-gray-800 p-3 sm:p-5">
           <h3 className="mb-2 font-semibold text-white">Potency vs {comparison.reference}</h3>
           <ul className="space-y-1 text-sm text-gray-200">
             {comparison.samples.map((s) => (
@@ -482,7 +482,7 @@ function SamplePanel({ sample, index, prefix, chartRef }: {
   );
   if (!model || model.error) {
     return (
-      <section className="rounded-lg bg-gray-800 p-5 text-sm text-gray-300">
+      <section className="rounded-lg bg-gray-800 p-3 sm:p-5 text-sm text-gray-300">
         <h3 className="font-semibold text-white">{sample.label}</h3>
         <p className="mt-2">No model could be fitted to this file.</p>
       </section>
@@ -492,7 +492,7 @@ function SamplePanel({ sample, index, prefix, chartRef }: {
   const treated = (sample.observed ?? []).filter((o) => !o.control);
 
   return (
-    <section className="space-y-4 rounded-lg bg-gray-800 p-5">
+    <section className="space-y-4 rounded-lg bg-gray-800 p-3 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="flex items-center font-semibold text-white"><SeriesDot index={index} />{sample.label}</h3>
         <span className="text-xs text-gray-400">
@@ -513,7 +513,7 @@ function SamplePanel({ sample, index, prefix, chartRef }: {
           />
         ))}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Chip
           label="Model"
           value={`${link.charAt(0).toUpperCase()}${link.slice(1)}${link === sample.best_model ? ' (best fit)' : ''}`}
@@ -688,7 +688,7 @@ export function DoseResponseView({ results, chartRef }: {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg bg-gray-800 p-5">
+      <section className="rounded-lg bg-gray-800 p-3 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-3xl">
             <h2 className="text-xl font-semibold text-white">Dose-response result</h2>

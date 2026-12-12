@@ -23,6 +23,7 @@ import NostrLoginModal from './components/NostrLoginModal';
 import KeyBackupBanner from './components/nostr/KeyBackupBanner';
 
 import GlobalJobStatusToast from './components/GlobalJobStatusToast';
+import { SeoProvider } from './components/seo/RouteSeo';
 import { FlowProvider } from '@onflow/react-sdk';
 
 
@@ -127,6 +128,8 @@ const App: React.FC = () => {
     >
       <NostrProvider>
         <HashRouter>
+          {/* Title, description, canonical and social tags of the current route. */}
+          <SeoProvider>
           <JobProvider>
             {/* --- This is the main layout container --- */}
             <div className="bg-gray-900 min-h-screen text-gray-200 flex">
@@ -134,7 +137,7 @@ const App: React.FC = () => {
               {/* 4. Pass the state to the Sidebar */}
               <Sidebar isOpen={isSidebarOpen} />
 
-              <div className="flex flex-col flex-1 md:ml-64">
+              <div className="flex flex-col flex-1 min-w-0 md:ml-64">
 
                 {/* 5. Add the mobile-only Header */}
                 <Header toggleSidebar={toggleSidebar} />
@@ -177,6 +180,7 @@ const App: React.FC = () => {
             <ToastManager />
             <GlobalNostrLoginModal />
           </JobProvider>
+          </SeoProvider>
         </HashRouter>
       </NostrProvider>
     </FlowProvider>

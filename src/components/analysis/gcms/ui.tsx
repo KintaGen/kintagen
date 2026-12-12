@@ -18,7 +18,7 @@ export function Section({
   sectionRef?: React.Ref<HTMLElement>;
 }) {
   return (
-    <section id={id} ref={sectionRef} className="scroll-mt-4 space-y-4 rounded-lg bg-gray-800 p-5">
+    <section id={id} ref={sectionRef} className="scroll-mt-4 min-w-0 space-y-4 rounded-lg bg-gray-800 p-3 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-3xl">
           <h3 className="font-semibold text-white">{title}</h3>

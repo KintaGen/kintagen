@@ -1,6 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { XCircleIcon } from '@heroicons/react/24/solid';
 import JSZip from 'jszip';
 import { upload } from '@vercel/blob/client';
@@ -58,7 +56,6 @@ function jobLabelFor(datasets: Ld50Dataset[], hash: string): string {
 }
 
 const LD50AnalysisPage: React.FC = () => {
-    usePageTitle('LD50 Dose-Response Analysis - KintaGen');
 
     // 1. Data Contexts
     const { projects, isLoading: isLoadingProjects, error: projectsError, refetchProjects } = useOwnedNftProjects();
@@ -322,7 +319,6 @@ const LD50AnalysisPage: React.FC = () => {
 
     return (
         <>
-            <Helmet><title>LD50 Analysis - KintaGen</title></Helmet>
             <div className="max-w-6xl mx-auto p-4 md:p-8">
                 <PageHeader
                     title="LD50 Dose-Response Analysis"

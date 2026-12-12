@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import type { Annotations, Config, Data, Layout } from "plotly.js";
 import { PlotlyChart, type ChartClick, type PlotlyChartHandle } from "./PlotlyChart";
 import { maxOf, minOf } from "./normalize";
+import { useIsSmallScreen, useIsTouch } from "../../../hooks/useMediaQuery";
 import type {
   ChromatogramPoint,
   MultiChromatogramEntry,
@@ -91,6 +92,9 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
   const [showRawOverlay, setShowRawOverlay] = useState<boolean>(false);
 
   const activeSample = samples[selectedSampleIdx] ?? samples[0];
+  // Phones: fewer peak labels, so they do not cover each other; touch: no drag-to-zoom.
+  const small = useIsSmallScreen();
+  const touch = useIsTouch();
 
   const { plotData, layout } = useMemo(() => {
     // --- Stacked: one trace per sample, offset vertically (like a multi-detector report) ---
@@ -358,8 +362,9 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
     // Vertical labels at the apex: the library name when there is a match, else the RT.
     const labelled = [...peaks]
       .sort((a, b) => (areaPct.get(b.peak_number) ?? 0) - (areaPct.get(a.peak_number) ?? 0))
-      .slice(0, 25);
-    const shorten = (t: string) => (t.length > 28 ? `${t.slice(0, 27)}…` : t);
+      .slice(0, small ? 8 : 25);
+    const maxLabel = small ? 18 : 28;
+    const shorten = (t: string) => (t.length > maxLabel ? `${t.slice(0, maxLabel - 1)}…` : t);
     const annotations: Partial<Annotations>[] = labelled.map((p) => ({
       x: p.rt_apex_min,
       y: p.apex_intensity ?? p.peak_height,
@@ -415,6 +420,7 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
     peakNames,
     peakNamesBySample,
     selectedPeak,
+    small,
   ]);
 
   // A click anywhere on a peak selects it; stacked and overlay views tell the sample by trace.
@@ -509,7 +515,7 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
       </div>
 
       {plotData.length > 0 ? (
-        <div className="bg-white border border-gray-600 rounded-lg p-4 shadow-sm">
+        <div className="bg-white border border-gray-600 rounded-lg p-2 sm:p-4 shadow-sm">
           <PlotlyChart
             ref={plotRef}
             data={plotData}
@@ -520,7 +526,9 @@ export const ChromatogramPlot: React.FC<ChromatogramPlotProps> = ({
             onPlotClick={handlePlotClick}
           />
           <p className="text-xs text-gray-500 mt-2 text-center">
-            Click a peak to see it below. Drag to zoom, double-click to reset.
+            {touch
+              ? "Tap a peak to see it below."
+              : "Click a peak to see it below. Drag to zoom, double-click to reset."}
           </p>
         </div>
       ) : (

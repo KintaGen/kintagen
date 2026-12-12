@@ -1,6 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { XCircleIcon } from '@heroicons/react/24/solid';
 import JSZip from 'jszip';
 import { upload } from '@vercel/blob/client';
@@ -50,7 +48,6 @@ function jobLabelFor(runs: GcmsRun[], groups: string[] | null): string {
 }
 
 const GCMSAnalysisPage: React.FC = () => {
-  usePageTitle('GC-MS Feature Analysis - KintaGen');
 
   // 1. Data Contexts
   const { projects, isLoading: isLoadingProjects, error: projectsError, refetchProjects } = useOwnedNftProjects();
@@ -355,10 +352,6 @@ const GCMSAnalysisPage: React.FC = () => {
 
   return (
     <>
-      <Helmet>
-        <title>GC-MS Feature Analysis - KintaGen</title>
-        <meta name="description" content="GC-MS peak detection, integration, library identification and sample comparison from mzML files." />
-      </Helmet>
       <div className="max-w-6xl mx-auto p-4 md:p-8">
         <PageHeader
           title="GC-MS Analysis"

@@ -7,6 +7,7 @@ import { FeatureStatistics } from './FeatureStatistics';
 import type { GroupStatistics, GroupVerdictLevel, MultiComparison } from '../../../types/gcms';
 import { SIMILARITY_SCALE, formatP, groupColor, groupSymbol, shortName } from './statsFormat';
 import { Chip, Dot, Notes, Section, Segmented } from './ui';
+import { useIsSmallScreen } from '../../../hooks/useMediaQuery';
 
 interface MultiSampleStatisticsProps {
   multi: MultiComparison;
@@ -60,6 +61,8 @@ export const MultiSampleStatistics: React.FC<MultiSampleStatisticsProps> = ({ mu
     return out;
   }, [stats, multi.groups]);
   const groupOf = (i: number) => (multi.groups ? groupNames.indexOf(multi.groups[i]) : -1);
+  // Phones: rows are labelled by run number only (a key under the chart gives the names).
+  const small = useIsSmallScreen();
 
   // --- Similarity heatmap (clustering order) with the dendrogram above it ---
   const metrics = multi.pairwise;
@@ -70,9 +73,9 @@ export const MultiSampleStatistics: React.FC<MultiSampleStatisticsProps> = ({ mu
   const rowLabel = (i: number) => {
     const k = groupOf(i);
     const dot = k >= 0 ? `<span style="color:${groupColor(k)}">●</span> ` : '';
-    return `${dot}${i + 1}. ${shortName(multi.sample_names[i], 18)}`;
+    return small ? `${dot}#${i + 1}` : `${dot}${i + 1}. ${shortName(multi.sample_names[i], 18)}`;
   };
-  const HEAT_MARGIN = { l: 165, r: 20 };
+  const HEAT_MARGIN = small ? { l: 44, r: 8 } : { l: 165, r: 20 };
 
   const heat = useMemo(() => {
     if (!metric) return null;
@@ -91,7 +94,7 @@ export const MultiSampleStatistics: React.FC<MultiSampleStatisticsProps> = ({ mu
               y: labels[r],
               text: v == null ? '—' : v.toFixed(2),
               showarrow: false,
-              font: { size: 10, color: v != null && (v - zmin) / (1 - zmin || 1) > 0.55 ? 'white' : '#1f2937' },
+              font: { size: small && n > 6 ? 8 : 10, color: v != null && (v - zmin) / (1 - zmin || 1) > 0.55 ? 'white' : '#1f2937' },
             }))
           )
         : [];
@@ -121,7 +124,7 @@ export const MultiSampleStatistics: React.FC<MultiSampleStatisticsProps> = ({ mu
     };
     return { data, layout };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metric, order, n, multi]);
+  }, [metric, order, n, multi, small]);
 
   const dendro = useMemo(() => {
     const d = multi.clustering.dendrogram;
@@ -150,7 +153,7 @@ export const MultiSampleStatistics: React.FC<MultiSampleStatisticsProps> = ({ mu
     };
     return { data, layout };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [multi.clustering, n]);
+  }, [multi.clustering, n, small]);
 
   // --- PCA of the runs, by group ---
   const pca = useMemo(() => {
@@ -338,6 +341,11 @@ export const MultiSampleStatistics: React.FC<MultiSampleStatisticsProps> = ({ mu
                 config={NO_MODEBAR}
                 className={`w-full ${n > 6 ? 'h-[26rem]' : n > 4 ? 'h-[22rem]' : 'h-[18rem]'}`}
               />
+            )}
+            {small && heat && (
+              <p className="px-1 pt-1 text-[11px] leading-snug text-gray-600">
+                {order.map((i) => `#${i + 1} ${shortName(multi.sample_names[i], 16)}`).join(' · ')}
+              </p>
             )}
           </div>
           <div className="flex flex-col rounded-lg bg-white p-2 xl:col-span-2">

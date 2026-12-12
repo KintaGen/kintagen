@@ -7,6 +7,7 @@ import {
 import { type DisplayJob, DEMO_PROJECT_ID } from '../../types';
 import { ipfsUrl } from '../../utils/ipfsGateway';
 import InfoPopover from '../InfoPopover';
+import { HashText } from '../ui/HashText';
 
 // --- Type Definitions ---
 // Define a specific type for the metadata prop for clarity and safety.
@@ -37,7 +38,7 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
     <div className="space-y-8">
       {/* Section 1: Verifiability & Provenance */}
       {metadata && (
-        <div className="bg-gray-800 p-6 rounded-lg shadow-lg">
+        <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg">
           <h3 className="text-lg font-semibold mb-4 text-gray-200 flex items-center gap-2">
             <FingerPrintIcon className="h-6 w-6 text-cyan-400" /> Verifiability & Provenance
             <InfoPopover title="Why the input hash matters" align="right">
@@ -45,11 +46,11 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
               <p>It is stored in this result's metadata.json and in the project's on-chain log entry, so anyone with the original file can prove these results came from it (use the Verify page).</p>
             </InfoPopover>
           </h3>
-          <div className="bg-gray-900/50 p-4 rounded-lg text-sm space-y-2">
-            <p><strong className="text-gray-400">Analysis Agent:</strong> <span className="font-mono">{metadata.analysis_agent || 'N/A'}</span></p>
-            <div className="flex items-start">
+          <div className="bg-gray-900/50 p-3 sm:p-4 rounded-lg text-sm space-y-2">
+            <p className="break-words"><strong className="text-gray-400">Analysis Agent:</strong> <span className="font-mono">{metadata.analysis_agent || 'N/A'}</span></p>
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2">
               <strong className="text-gray-400 flex-shrink-0">Input Dataset Hash (SHA-256):</strong>
-              <span className="font-mono text-xs text-cyan-300 break-all ml-2">{metadata.input_data_hash_sha256 || 'N/A'}</span>
+              <HashText value={metadata.input_data_hash_sha256} label="input hash" textClassName="text-xs text-cyan-300" />
             </div>
           </div>
           <p className="text-xs text-gray-500 mt-3">
@@ -60,7 +61,7 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
 
       {/* Section 2: On-Chain Log Information */}
       {job.state === 'logged' && job.logData && (
-        <div className="bg-gray-800 p-6 rounded-lg shadow-lg">
+        <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg">
             <h3 className="text-lg font-semibold mb-4 text-gray-200 flex items-center gap-2">
               <CheckCircleIcon className="h-6 w-6 text-green-400" /> Analysis Logged On-Chain
               <InfoPopover title="What was recorded" align="right">
@@ -68,9 +69,17 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
                 <p>The result files themselves live on IPFS. The CID is derived from their content, so the entry pins exactly these files.</p>
               </InfoPopover>
             </h3>
-            <div className="bg-gray-900/50 p-4 rounded-lg text-sm space-y-2">
-              <p><strong className="text-gray-400">Agent Type:</strong> <span className="font-mono">{job.logData.agent}</span></p>
-              <p><strong className="text-gray-400">Result CID (IPFS):</strong> <a href={`${ipfsUrl(job.logData.ipfsHash)}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 font-mono text-xs break-all hover:underline">{job.logData.ipfsHash}</a></p>
+            <div className="bg-gray-900/50 p-3 sm:p-4 rounded-lg text-sm space-y-2">
+              <p className="break-words"><strong className="text-gray-400">Agent Type:</strong> <span className="font-mono">{job.logData.agent}</span></p>
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2">
+                <strong className="text-gray-400 flex-shrink-0">Result CID (IPFS):</strong>
+                <HashText
+                  value={job.logData.ipfsHash}
+                  href={job.logData.ipfsHash ? ipfsUrl(job.logData.ipfsHash) : undefined}
+                  label="result CID"
+                  textClassName="text-xs text-cyan-300"
+                />
+              </div>
               <p><strong className="text-gray-400">Timestamp:</strong> <span className="font-mono text-xs">{new Date(parseFloat(job.logData.timestamp) * 1000).toLocaleString()}</span></p>
             </div>
         </div>
@@ -78,7 +87,7 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
       
       {/* Section 3: Download Button */}
       {shouldShowDownload && (
-        <div className="bg-gray-800 p-6 rounded-lg shadow-lg text-center">
+        <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg text-center">
           <h3 className="text-lg font-semibold mb-4">
             {isDemoProject ? 'Download Demo Results' : 'Download Analysis Artifact'}
           </h3>
@@ -97,7 +106,7 @@ export const ProvenanceAndDownload: React.FC<ProvenanceAndDownloadProps> = ({
         </div>
       )}
         {/*
-                <div className="bg-gray-800 p-6 rounded-lg shadow-lg">
+                <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg">
             <h3 className="text-lg font-semibold mb-2 text-gray-300">Processing Log</h3>
             <div className="bg-gray-900/70 p-3 rounded-md max-h-96 overflow-y-auto font-mono text-xs text-gray-300">
             {logs?.map((line, index) => (

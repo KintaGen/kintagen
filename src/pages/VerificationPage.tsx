@@ -1,6 +1,4 @@
 import React, { useState, useCallback } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { 
     ArrowUpTrayIcon, 
     DocumentTextIcon, 
@@ -12,6 +10,7 @@ import {
 import clsx from 'clsx';
 
 import { generateDataHash } from '../utils/hash';
+import { HashText } from '../components/ui/HashText';
 import PageHeader from '../components/PageHeader';
 import InfoPopover from '../components/InfoPopover';
 import { type AnalysisMetadata, type AnalysisType, type VerificationStatus } from '../types';
@@ -25,7 +24,6 @@ interface VerificationResult {
 
 // --- The Main Component, Corrected to Handle All Analysis Types ---
 export default function VerificationPage() {
-  usePageTitle('Data Verification - KintaGen');
   
   const [metadata, setMetadata] = useState<AnalysisMetadata | null>(null);
   const [analysisType, setAnalysisType] = useState<AnalysisType>('unknown');
@@ -136,36 +134,39 @@ export default function VerificationPage() {
     const isSuccess = result.status === 'success';
 
     return (
-        <div className={clsx("mt-6 bg-gray-800 shadow-md rounded-lg border border-gray-700 border-l-4 p-6", {
+        <div className={clsx("mt-6 bg-gray-800 shadow-md rounded-lg border border-gray-700 border-l-4 p-4 sm:p-6", {
             'border-green-500': isSuccess,
             'border-red-500': !isSuccess,
         })}>
-            <div className="flex items-center gap-4">
-                {isSuccess ? 
-                    <CheckCircleIcon className="h-12 w-12 text-green-500" /> :
-                    <XCircleIcon className="h-12 w-12 text-red-500" />
+            <div className="flex items-center gap-3 sm:gap-4">
+                {isSuccess ?
+                    <CheckCircleIcon className="h-10 w-10 sm:h-12 sm:w-12 shrink-0 text-green-500" /> :
+                    <XCircleIcon className="h-10 w-10 sm:h-12 sm:w-12 shrink-0 text-red-500" />
                 }
-                <div>
+                <div className="min-w-0">
                     <h2 className={clsx("text-xl font-bold", {
                         'text-green-300': isSuccess,
                         'text-red-300': !isSuccess,
                     })}>
                         {isSuccess ? 'Verification Successful' : 'Verification Failed: Hash Mismatch'}
                     </h2>
-                    <p className="text-gray-400">The provided file <strong>{result.filename}</strong> {isSuccess ? 'matches' : 'does not match'} the expected hash.</p>
+                    <p className="text-gray-400 break-words">The provided file <strong className="break-all">{result.filename}</strong> {isSuccess ? 'matches' : 'does not match'} the expected hash.</p>
                 </div>
             </div>
             <div className="mt-4 space-y-2 text-sm">
-                <div className="flex flex-col">
+                <div className="flex flex-col gap-0.5 min-w-0">
                     <span className="font-semibold text-gray-500">Expected Hash:</span>
-                    <span className="font-mono text-gray-300 break-all">{result.expectedHash}</span>
+                    <HashText value={result.expectedHash} head={10} tail={10} label="expected hash" textClassName="text-gray-300" />
                 </div>
-                <div className="flex flex-col">
+                <div className="flex flex-col gap-0.5 min-w-0">
                     <span className="font-semibold text-gray-500">Calculated Hash:</span>
-                    <span className={clsx("font-mono break-all", {
-                        'text-green-400': isSuccess,
-                        'text-red-400': !isSuccess,
-                    })}>{result.calculatedHash}</span>
+                    <HashText
+                        value={result.calculatedHash}
+                        head={10}
+                        tail={10}
+                        label="calculated hash"
+                        textClassName={isSuccess ? 'text-green-400' : 'text-red-400'}
+                    />
                 </div>
             </div>
         </div>
@@ -174,14 +175,7 @@ export default function VerificationPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Data Verification - KintaGen</title>
-        <meta name="description" content="Verify the integrity of your analysis input data by comparing calculated hashes with recorded metadata. Ensure data authenticity and prevent tampering." />
-        <meta name="keywords" content="data verification, hash verification, data integrity, scientific verification" />
-        <meta property="og:title" content="Data Verification - KintaGen" />
-        <meta property="og:description" content="Verify the integrity of your analysis input data by comparing calculated hashes with recorded metadata." />
-      </Helmet>
-      <div className="max-w-4xl mx-auto flex flex-col gap-6 p-4 md:p-8">
+      <div className="max-w-4xl mx-auto flex flex-col gap-6 md:p-4">
         <PageHeader
           className="mb-0"
           title="Verify Input Data"
@@ -204,7 +198,7 @@ export default function VerificationPage() {
           }
         />
       <div className="grid md:grid-cols-2 gap-6">
-        <div className="bg-gray-800 p-6 rounded-lg shadow-md border border-gray-700 flex flex-col">
+        <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-md border border-gray-700 flex flex-col">
             <h3 className="text-xl font-semibold text-white mb-4">Step 1: Upload Metadata</h3>
             <p className="text-gray-400 text-sm mb-4">Select the `metadata.json` file from a downloaded artifact.</p>
             <div className="mt-auto">
@@ -221,7 +215,7 @@ export default function VerificationPage() {
             </div>
         </div>
         
-        <div className={clsx("bg-gray-800 p-6 rounded-lg shadow-md border border-gray-700 flex flex-col transition-opacity", { 'opacity-50': !metadata })}>
+        <div className={clsx("bg-gray-800 p-4 sm:p-6 rounded-lg shadow-md border border-gray-700 flex flex-col transition-opacity", { 'opacity-50': !metadata })}>
             <h3 className="text-xl font-semibold text-white mb-4">Step 2: Upload Input Data</h3>
             <p className="text-gray-400 text-sm mb-4">Select the original data file (e.g., `.csv`, `.zip`, `.mzML`) that was analyzed.</p>
             <div className="mt-auto">
@@ -229,7 +223,7 @@ export default function VerificationPage() {
                     <ArrowUpTrayIcon className="h-5 w-5" /> Select Input File
                 </label>
                 <input id="data-input" type="file" onChange={handleInputFileUpload} className="hidden" disabled={!metadata} />
-                {inputFile && <p className="text-blue-300 font-semibold mt-3 flex items-center gap-2 text-sm"><CheckCircleIcon className="h-5 w-5 text-blue-400" /> Selected: {inputFile.name}</p>}
+                {inputFile && <p className="text-blue-300 font-semibold mt-3 flex items-center gap-2 text-sm min-w-0"><CheckCircleIcon className="h-5 w-5 shrink-0 text-blue-400" /> <span className="min-w-0 break-all">Selected: {inputFile.name}</span></p>}
             </div>
         </div>
       </div>

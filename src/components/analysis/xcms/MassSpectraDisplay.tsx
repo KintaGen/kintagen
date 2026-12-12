@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useImperativeHandle, useRef, forwardRef } from 'react';
-import BasePlot from 'react-plotly.js';
+import { useState, useMemo, useImperativeHandle, forwardRef } from 'react';
 import Plotly from 'plotly.js';
-import { Data, Layout, Annotations } from 'plotly.js';
+import type { Data, Layout, Annotations } from 'plotly.js';
+import { PlotlyChart } from '../gcms/PlotlyChart';
 
 // --- Interfaces ---
 interface SpectrumPoint { 
@@ -72,6 +72,8 @@ const createMzAnnotations = (
 };
 
 
+const SPECTRUM_CONFIG = { responsive: true, displaylogo: false } as const;
+
 // --- Component ---
 export const MassSpectraDisplay = forwardRef<MassSpectraPlotRef, MassSpectraDisplayProps>(
   ({ spectraData, libraryMatches }, ref) => {
@@ -116,9 +118,9 @@ export const MassSpectraDisplay = forwardRef<MassSpectraPlotRef, MassSpectraDisp
 
     const queryData: Data[] = [{ x: normalizedQuery.map(p => p.mz), y: normalizedQuery.map(p => p.intensity), type: 'bar', width: 1, name: 'Query', marker: { color: 'steelblue' }, hovertemplate: 'm/z: %{x:.4f}<br>Intensity: %{y:.2f}%<extra></extra>' }];
     const queryLayout: Partial<Layout> = {
-      title: `Experimental Spectrum (Peak #${selectedPeak.peak_number})`,
-      xaxis: { title: 'm/z', range: sharedXAxisRange }, 
-      yaxis: { title: 'Rel. Intensity (%)', range: [0, 110] },
+      title: { text: `Experimental Spectrum (Peak #${selectedPeak.peak_number})` },
+      xaxis: { title: { text: 'm/z' }, range: sharedXAxisRange },
+      yaxis: { title: { text: 'Rel. Intensity (%)' }, range: [0, 110] },
       font: { family: 'Arial, sans-serif' }, paper_bgcolor: 'white', plot_bgcolor: 'white', showlegend: false,
       margin: { l: 50, r: 20, t: 60, b: 40 }, // Increased top margin for labels
       annotations: queryAnnotations // --- NEW: Add annotations to the layout ---
@@ -132,8 +134,8 @@ export const MassSpectraDisplay = forwardRef<MassSpectraPlotRef, MassSpectraDisp
       const libraryData: Data[] = [{ x: normalizedLibrary.map(p => p.mz), y: normalizedLibrary.map(p => p.intensity), type: 'bar', width: 1, name: 'Library', marker: { color: 'darkred' }, hovertemplate: 'm/z: %{x:.4f}<br>Intensity: %{y:.2f}%<extra></extra>' }];
       const libraryLayout: Partial<Layout> = {
         title: { text: `<b>Library Match:</b> ${currentMatch.match_name}<br><i>Score: ${currentMatch.similarity_score.toFixed(3)}</i>`, font: {size: 14} },
-        xaxis: { title: 'm/z', range: sharedXAxisRange }, 
-        yaxis: { title: 'Rel. Intensity (%)', range: [0, 110] },
+        xaxis: { title: { text: 'm/z' }, range: sharedXAxisRange },
+        yaxis: { title: { text: 'Rel. Intensity (%)' }, range: [0, 110] },
         font: { family: 'Arial, sans-serif' }, paper_bgcolor: 'white', plot_bgcolor: 'white', showlegend: false,
         margin: { l: 50, r: 20, t: 70, b: 40 }, // Increased top margin for labels
         annotations: libraryAnnotations // --- NEW: Add annotations to the layout ---
@@ -159,9 +161,9 @@ export const MassSpectraDisplay = forwardRef<MassSpectraPlotRef, MassSpectraDisp
             const annotations = createMzAnnotations(normalizedSpec, 5); // Also add annotations to exported images
             const data: Data[] = [{ x: normalizedSpec.map(p => p.mz), y: normalizedSpec.map(p => p.intensity), type: 'bar', width: 0.1, marker: { color: 'steelblue' } }];
             const layout: Partial<Layout> = { 
-                title: `Mass Spectrum for Peak #${spec.peak_number}`, 
-                xaxis: { title: 'm/z' }, 
-                yaxis: { title: 'Relative Intensity (%)', range: [0, 110] },
+                title: { text: `Mass Spectrum for Peak #${spec.peak_number}` },
+                xaxis: { title: { text: 'm/z' } },
+                yaxis: { title: { text: 'Relative Intensity (%)' }, range: [0, 110] },
                 margin: {t: 60}, // Add margin to exported images too
                 annotations: annotations 
             };
@@ -207,18 +209,18 @@ export const MassSpectraDisplay = forwardRef<MassSpectraPlotRef, MassSpectraDisp
       </div>
 
       {/* Main plot area - now shows one or two plots */}
-      <div className="w-full md:w-3/4 flex flex-col gap-2">
+      <div className="w-full min-w-0 md:w-3/4 flex flex-col gap-2">
         {selectedPeak && queryPlot ? (
           <>
             {/* Top Plot: Experimental Spectrum */}
-            <div className="bg-white rounded-lg shadow-md p-4">
-              <BasePlot data={queryPlot.data} layout={queryPlot.layout} config={{ responsive: true, displaylogo: false }} className="w-full h-80" />
+            <div className="bg-white rounded-lg shadow-md p-2 sm:p-4">
+              <PlotlyChart data={queryPlot.data} layout={queryPlot.layout} config={SPECTRUM_CONFIG} className="w-full h-80" />
             </div>
 
             {/* Bottom Plot: Library Match (Conditional) */}
             {libraryPlot ? (
-              <div className="bg-white rounded-lg shadow-md p-4">
-                <BasePlot data={libraryPlot.data} layout={libraryPlot.layout} config={{ responsive: true, displaylogo: false }} className="w-full h-80" />
+              <div className="bg-white rounded-lg shadow-md p-2 sm:p-4">
+                <PlotlyChart data={libraryPlot.data} layout={libraryPlot.layout} config={SPECTRUM_CONFIG} className="w-full h-80" />
               </div>
             ) : (
               <div className="bg-gray-100 rounded-lg shadow-inner p-4 h-80 flex items-center justify-center">
