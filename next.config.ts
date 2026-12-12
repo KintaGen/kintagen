@@ -2,6 +2,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // `next dev` would otherwise write an AGENTS.md into the project on every start.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // `next build` checks types with the project's tsconfig; the codebase still carries older type
   // errors from before the migration (run `pnpm typecheck` to see them), so they do not block
   // deployments.
