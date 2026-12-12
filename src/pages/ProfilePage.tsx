@@ -18,8 +18,6 @@ import {
     LockClosedIcon,
     ExclamationTriangleIcon
 } from '@heroicons/react/24/solid';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import NostrInfo from '../components/profile/NostrInfo';
 import ProjectGrid from '../components/projects/ProjectGrid';
 import { useNftsByOwner } from '../flow/kintagen-nft';
@@ -45,7 +43,6 @@ const TAB_HINTS: Record<ProfileTab, string> = {
 };
 
 const ProfilePage: React.FC = () => {
-    usePageTitle('My Profile - KintaGen');
 
     const { user: flowUser } = useFlowCurrentUser();
     const {
@@ -220,10 +217,6 @@ const ProfilePage: React.FC = () => {
 
     return (
         <>
-            <Helmet>
-                <title>{profile?.name ? `${profile.name}'s Profile` : 'My Profile'} - KintaGen</title>
-                <meta name="description" content="Manage your KintaGen Nostr profile and view your minted NFTs." />
-            </Helmet>
 
             {/* ── Gradient Page Banner ── */}
             <div className="relative overflow-hidden -mx-4 md:-mx-8 -mt-4 md:-mt-8 mb-8 px-4 md:px-8 py-8 bg-gradient-to-br from-gray-900 via-purple-950/30 to-gray-900 border-b border-gray-700/40">

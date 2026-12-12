@@ -1,6 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { useNostr, FEEDBACK_GROUP_CHAT_ID } from '../contexts/NostrContext';
 import { PaperAirplaneIcon } from '@heroicons/react/24/solid';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
@@ -17,7 +15,6 @@ import type { PublishReport } from '../contexts/NostrContext';
 const RELAY_SLOW_MS = 10000;
 
 const FeedbackPage: React.FC = () => {
-  usePageTitle('Feedback & Suggestions - KintaGen');
 
   const {
     pubkey: currentUserPubkey,
@@ -88,10 +85,6 @@ const FeedbackPage: React.FC = () => {
 
   return (
     <>
-      <Helmet>
-        <title>Feedback & Suggestions - KintaGen</title>
-        <meta name="description" content="Share your feedback and suggestions for the KintaGen app." />
-      </Helmet>
 
       <div className="max-w-3xl mx-auto p-4 md:p-8 text-white">
         <PageHeader

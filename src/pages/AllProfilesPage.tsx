@@ -1,8 +1,6 @@
 // src/pages/AllProfilesPage.tsx
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { useNostr, type NostrProfile } from '../contexts/NostrContext';
 import ProfileCard from '../components/profiles/ProfileCard';
 import PageHeader from '../components/PageHeader';
@@ -14,7 +12,6 @@ import { toNpub } from '../components/nostr/identity';
 type Filter = 'all' | 'with-wallet';
 
 const AllProfilesPage: React.FC = () => {
-  usePageTitle('All KintaGen Profiles - Nostr');
 
   const { fetchAllProfiles } = useNostr();
   const [profiles, setProfiles] = useState<NostrProfile[]>([]);
@@ -49,10 +46,6 @@ const AllProfilesPage: React.FC = () => {
 
   return (
     <>
-      <Helmet>
-        <title>All KintaGen Profiles - Nostr</title>
-        <meta name="description" content="Discover all KintaGen users and their Nostr profiles linked to Flow wallets." />
-      </Helmet>
       <div className="max-w-7xl mx-auto p-4 md:p-8">
         <PageHeader
           title="Researcher Profiles"

@@ -1,10 +1,9 @@
 // src/pages/IndividualProfilePage.tsx
+import { PageSeo } from '../components/seo/RouteSeo';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Helmet } from 'react-helmet-async';
 import { nip19 } from 'nostr-tools';
 import { LinkIcon, ArrowTopRightOnSquareIcon, WalletIcon, PencilSquareIcon, LockClosedIcon, BeakerIcon } from '@heroicons/react/24/solid';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { useNostr, RelaysUnreachableError, type NostrProfile } from '../contexts/NostrContext';
 import { DEFAULT_AVATAR, fallbackToDefaultAvatar, shortNpub, toNpub } from '../components/nostr/identity';
 import { safeHttpUrl } from '../components/nostr/profileParse';
@@ -84,7 +83,6 @@ const IndividualProfilePage: React.FC = () => {
   const isMe = !!pubkey && pubkey === myPubkey;
   const displayName = profile?.name || (pubkey ? shortNpub(pubkey) : 'Nostr profile');
 
-  usePageTitle(profile?.name ? `${profile.name}'s Profile` : 'Nostr Profile');
 
   const retryAll = () => { void loadProfile(true); void loadDatasets(); };
 
@@ -100,10 +98,7 @@ const IndividualProfilePage: React.FC = () => {
 
   return (
     <>
-      <Helmet>
-        <title>{`${displayName} - KintaGen`}</title>
-        <meta name="description" content={`Nostr profile, projects and datasets of ${displayName} on KintaGen.`} />
-      </Helmet>
+      <PageSeo title={`${displayName} - KintaGen`} description={`Nostr profile, projects and datasets of ${displayName} on KintaGen.`} />
       <div className="max-w-5xl mx-auto p-4 md:p-8 min-w-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <Link to="/profiles" className="text-sm text-gray-400 hover:text-white">← All profiles</Link>
