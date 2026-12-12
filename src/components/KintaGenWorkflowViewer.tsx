@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import * as fcl from "@onflow/fcl";
 import { ipfsUrl } from '../utils/ipfsGateway';
+import { HashText } from './ui/HashText';
 
 // The Cadence script is now part of the component that uses it.
 const getWorkflowStoryScript = `
@@ -81,11 +82,9 @@ function KintaGenWorkflowViewer({ nftId, ownerAddress }) {
           <div className="timeline-content">
             <h3>{step.action}</h3>
             <p><strong>Agent:</strong> {step.agent}</p>
-            <p>
-              <strong>Result CID:</strong> 
-              <a href={`${ipfsUrl(step.resultCID)}`} target="_blank" rel="noopener noreferrer" className="cid-link">
-                <span className="cid">{step.resultCID}</span>
-              </a>
+            <p className="flex flex-wrap items-start gap-x-2">
+              <strong>Result CID:</strong>
+              <HashText value={step.resultCID} href={step.resultCID ? ipfsUrl(step.resultCID) : undefined} label="result CID" />
             </p>
             <p><small>Timestamp: {new Date(parseFloat(step.timestamp) * 1000).toLocaleString()}</small></p>
           </div>

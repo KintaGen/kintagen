@@ -3,10 +3,13 @@ import { MapContainer, TileLayer, Circle } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapIcon } from '@heroicons/react/24/solid';
 import { ipfsUrl } from '../utils/ipfsGateway';
+import { useIsTouch } from '../hooks/useMediaQuery';
 
 export const LogbookMapDisplay = ({ ipfsHash }) => {
     const [locationData, setLocationData] = useState(null);
     const [error, setError] = useState(null);
+    // On touch screens one finger scrolls the page, not the map (pinch still zooms).
+    const touch = useIsTouch();
 
     useEffect(() => {
         if (!ipfsHash) return;
@@ -59,7 +62,7 @@ export const LogbookMapDisplay = ({ ipfsHash }) => {
                 Observation Region
             </h4>
             <div style={{ height: '200px', width: '100%' }} className="rounded-lg overflow-hidden border border-gray-600">
-                <MapContainer center={center} zoom={10} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
+                <MapContainer center={center} zoom={10} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false} dragging={!touch}>
                     <TileLayer
                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

@@ -206,7 +206,7 @@ export const LogbookAnalysisEntry = ({ step }) => {
         if (jobForDisplay) {
             const secureDataInfo = jobForDisplay.metadata?.secure_data;
             return (
-                <div className="p-4 border-t border-gray-700">
+                <div className="p-2 sm:p-4 border-t border-gray-700 min-w-0">
                     {/* Render specialized display components */}
                     {agentType.includes('gc-ms') && <GcmsAnalysisResultsDisplay job={jobForDisplay} showDataPanels={false} />}
                     {agentType.includes('ld50') && <Ld50AnalysisResultsDisplay job={jobForDisplay} showDataPanels={false} />}
@@ -232,14 +232,14 @@ export const LogbookAnalysisEntry = ({ step }) => {
     return (
         <div className="bg-gray-900/50 rounded-lg border border-gray-700">
             <div 
-                className="p-4 flex justify-between items-center cursor-pointer"
+                className="p-3 sm:p-4 flex justify-between items-center gap-3 cursor-pointer"
                 onClick={() => setIsExpanded(!isExpanded)}
             >
-                <div>
-                    <p className="font-semibold text-white">{step.title}</p>
-                    <p className="text-sm text-gray-400 mt-2">Agent: <span className="font-mono text-xs bg-gray-700 px-1.5 py-0.5 rounded">{step.agent}</span></p>
+                <div className="min-w-0">
+                    <p className="font-semibold text-white break-words">{step.title}</p>
+                    <p className="text-sm text-gray-400 mt-2">Agent: <span className="font-mono text-xs bg-gray-700 px-1.5 py-0.5 rounded break-all">{step.agent}</span></p>
                 </div>
-                {isExpanded ? <ChevronUpIcon className="h-6 w-6 text-gray-400"/> : <ChevronDownIcon className="h-6 w-6 text-gray-400"/>}
+                {isExpanded ? <ChevronUpIcon className="h-6 w-6 shrink-0 text-gray-400"/> : <ChevronDownIcon className="h-6 w-6 shrink-0 text-gray-400"/>}
             </div>
             {isExpanded && renderContent()}
         </div>
