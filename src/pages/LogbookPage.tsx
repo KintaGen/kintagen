@@ -48,7 +48,6 @@ const LogbookPage = () => {
       setProfileError(null);
       try {
         const profile = await fetchProfileByFlowWalletAddress(ownerAddress);
-        console.log(profile)
         setOwnerNostrProfile(profile);
       } catch (err) {
         console.error("Failed to fetch owner's Nostr profile:", err);
@@ -134,7 +133,7 @@ const LogbookPage = () => {
         {!isProfileLoading && ownerNostrProfile && (
           <div className="mb-8"> {/* Added margin-bottom for spacing */}
             <h2 className="text-xl font-bold mb-4">NFT Owner</h2>
-            <ProfileCard profile={ownerNostrProfile} />
+            <ProfileCard profile={ownerNostrProfile} compact />
           </div>
         )}
 
