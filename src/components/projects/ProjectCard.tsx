@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useFlowConfig } from '@onflow/react-sdk';
 import { PhotoIcon, ArrowTopRightOnSquareIcon } from '@heroicons/react/24/solid';
 import type { NftProject } from '../../types'; 
@@ -39,7 +39,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ nft, onClick }) => {
         </div>
       </div>
       <div className="border-t border-gray-600 p-2 flex justify-between items-center bg-gray-800/40">
-        <Link to={`/logbook/${nft.owner}/${nft.id}`} className="text-xs text-purple-300 hover:text-purple-200 font-semibold transition-colors">
+        <Link href={`/logbook/${nft.owner}/${nft.id}`} className="text-xs text-purple-300 hover:text-purple-200 font-semibold transition-colors">
           View Logbook
         </Link>
         <a href={flowscanURL(nft.id)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors" title="View on Flowscan">

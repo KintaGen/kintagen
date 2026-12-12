@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import * as nip19 from 'nostr-tools/nip19';
+import { hexToBytes } from 'nostr-tools/utils';
 import { 
     EyeIcon, 
     EyeSlashIcon, 
@@ -25,7 +26,7 @@ const NostrEphemeralKeyInfo: React.FC<NostrInfoProps> = ({ pubkey, privKey }) =>
         try {
             // Ensure privKey is a Uint8Array before encoding
             const privateKeyToEncode = typeof privKey === 'string' 
-                ? Uint8Array.from(Buffer.from(privKey, 'hex')) 
+                ? hexToBytes(privKey)
                 : privKey;
 
             return {

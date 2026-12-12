@@ -1,6 +1,6 @@
 // src/components/profiles/ProfileCard.tsx
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { LinkIcon, WalletIcon, ChevronRightIcon } from '@heroicons/react/24/solid';
 import type { NostrProfile } from '../../contexts/NostrContext';
 import { DEFAULT_AVATAR, fallbackToDefaultAvatar, shortFlowAddress, shortNpub } from '../nostr/identity';
@@ -18,7 +18,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({ profile, compact = false }) =
 
   return (
     <Link
-      to={`/profile/${profile.pubkey}`}
+      href={`/profile/${profile.pubkey}`}
       className="group block min-w-0 rounded-xl border border-gray-700 bg-gray-800/50 p-4 transition-colors hover:border-purple-500 hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
     >
       <div className="flex items-start gap-3">

@@ -216,13 +216,13 @@ export const observeJob = observeJobId;
 
 /**
  * Imperative polling for one or many job IDs. Returns a stop() function.
- * If apiBase is omitted, it will try VITE_API_BASE_URL. If neither is present,
+ * If apiBase is omitted, it will try NEXT_PUBLIC_API_BASE_URL. If neither is present,
  * it will WARN and fall back to treating ids as full URLs (advanced use).
  */
 
 /**
  * Imperative polling for one or many job IDs. Returns a stop() function.
- * If apiBase is omitted, we fall back to VITE_API_BASE_URL (when available).
+ * If apiBase is omitted, we fall back to NEXT_PUBLIC_API_BASE_URL (when available).
  */
 export function startJobPolling(params: {
   apiBase?: string;
@@ -243,9 +243,8 @@ export function startJobPolling(params: {
   if (idList.length === 0) return () => {};
 
   // Inline-safe fallback (no external const)
-  const viteBase =
-    (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_BASE_URL) || '';
-  const baseCandidate = (apiBase ?? viteBase) as string;
+  const envBase = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+  const baseCandidate = (apiBase ?? envBase) as string;
   const base = baseCandidate ? baseCandidate.replace(/\/+$/, '') : '';
 
   let stopped = false;

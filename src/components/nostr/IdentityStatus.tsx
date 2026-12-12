@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useFlowCurrentUser } from '@onflow/react-sdk';
 import clsx from 'clsx';
 import { ClipboardDocumentIcon, CheckIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
@@ -105,7 +105,7 @@ const IdentityStatus: React.FC = () => {
         </div>
       )}
 
-      <Link to="/how-it-works" className="block text-center text-[11px] text-gray-500 hover:text-purple-300">
+      <Link href="/how-it-works" className="block text-center text-[11px] text-gray-500 hover:text-purple-300">
         What do these do?
       </Link>
     </div>

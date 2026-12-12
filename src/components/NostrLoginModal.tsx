@@ -1,6 +1,6 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useFlowCurrentUser } from '@onflow/react-sdk';
 import {
   WalletIcon,
@@ -323,7 +323,7 @@ const NostrLoginModal: React.FC = () => {
 
                 <div className="mt-5 pt-4 border-t border-gray-700 flex items-center justify-between text-xs text-gray-500">
                   <span>No identity? You can still browse projects and run demo analyses.</span>
-                  <Link to="/how-it-works#nostr" onClick={onClose} className="flex-shrink-0 ml-3 text-purple-400 hover:text-purple-300 font-medium">
+                  <Link href="/how-it-works#nostr" onClick={onClose} className="flex-shrink-0 ml-3 text-purple-400 hover:text-purple-300 font-medium">
                     How KintaGen uses Nostr
                   </Link>
                 </div>

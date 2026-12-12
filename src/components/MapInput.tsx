@@ -10,11 +10,12 @@ import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
 // This part of the fix is still necessary.
 delete L.Icon.Default.prototype._getIconUrl;
 
-// Now we use the imported variables instead of require().
+// Next.js imports images as { src, width, height }; take the URL.
+const assetUrl = (asset: string | { src: string }) => (typeof asset === 'string' ? asset : asset.src);
 L.Icon.Default.mergeOptions({
-  iconRetinaUrl: iconRetinaUrl,
-  iconUrl: iconUrl,
-  shadowUrl: shadowUrl,
+  iconRetinaUrl: assetUrl(iconRetinaUrl),
+  iconUrl: assetUrl(iconUrl),
+  shadowUrl: assetUrl(shadowUrl),
 });
 // --- END OF CORRECTION ---
 

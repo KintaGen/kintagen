@@ -47,8 +47,8 @@ The worker is a separate Vercel project (FastAPI). Set `NODE_WORKER_URL` to its 
 
 ## 1. Core Technologies
 
-*   **Framework:** React & TypeScript
-*   **Deployment:** Vercel (including Serverless Functions for the backend)
+*   **Framework:** Next.js (App Router), React & TypeScript
+*   **Deployment:** Vercel (pages, plus route handlers in `src/app/api` for the backend)
 *   **Styling:** Tailwind CSS
 *   **Blockchain:** Flow (via `@onflow/react-sdk`)
 *   **Identity & Encryption:** Nostr Protocol (`nostr-tools`, NIP-01, NIP-19, NIP-44)
@@ -61,9 +61,9 @@ The worker is a separate Vercel project (FastAPI). Set `NODE_WORKER_URL` to its 
 
 ### Prerequisites
 
-*   **Node.js** (v18+ LTS)
+*   **Node.js** (v22+ LTS; the profile page metadata uses Node's built-in WebSocket)
 *   **pnpm** (`npm i -g pnpm`)
-*   **Vercel CLI** (`npm i -g vercel`)
+*   **Vercel CLI** (`npm i -g vercel`, for deployments)
 
 ### Installation & Setup
 
@@ -81,9 +81,9 @@ The worker is a separate Vercel project (FastAPI). Set `NODE_WORKER_URL` to its 
     ```
 
 4.  **Run the development server:**
-    The `vercel dev` command starts a local server that perfectly replicates the Vercel production environment, including serverless functions, environment variables, and rewrite rules.
+    `pnpm dev` starts Next.js with the pages and the `/api` route handlers, reading `.env`.
     ```bash
-    vercel dev
+    pnpm dev
     ```
     The application will be available at `http://localhost:3000`.
 
@@ -93,11 +93,18 @@ The worker is a separate Vercel project (FastAPI). Set `NODE_WORKER_URL` to its 
 
 | Command | Description |
 | :--- | :--- |
-| `vercel dev` | Starts the complete local development environment. |
+| `pnpm dev` | Starts the local development server (pages and API). |
+| `pnpm build` / `pnpm start` | Builds the production app and serves it. |
+| `pnpm typecheck` | Type-checks the project (`next build` does not block on type errors). |
+| `pnpm lint` | Runs ESLint. |
 | `vercel deploy --prod`| Deploys to your main production URL. |
 
 --- 
 
 ## 4. Environment
 
-Copy `.env.example` to `.env` and fill it in. It documents every variable, including the analysis worker's (`NODE_WORKER_URL`, `WORKER_SECRET`, `WORKER_TIMEOUT_SECONDS`).
+Copy `.env.example` to `.env` and fill it in. It documents every variable, including the analysis worker's (`NODE_WORKER_URL`, `WORKER_SECRET`, `WORKER_TIMEOUT_SECONDS`). Variables read in the browser start with `NEXT_PUBLIC_` and are inlined at build time (rebuild after changing them).
+
+## 5. Pages and SEO
+
+Each page is a route in `src/app` (`/`, `/projects`, `/logbook/<owner>/<id>`, `/profiles`, `/profile/<pubkey>`, `/ld50`, `/gcms`, `/custom`, `/verify`, `/how-it-works`, `/feedback`, `/my-profile`). Titles, descriptions and social tags come from `src/seo/site.ts`; logbook and profile pages build theirs on the server from the Flow chain and Nostr. `robots.txt` and `sitemap.xml` are generated (`src/app/robots.ts`, `src/app/sitemap.ts`). Old hash links (`/#/logbook/...`) and the former `/analysis` and `/analysis-xcms` paths still work.

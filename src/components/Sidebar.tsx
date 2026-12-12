@@ -1,5 +1,8 @@
+'use client';
+
 import React, { useState } from 'react';
-import { NavLink, Link, useLocation } from 'react-router-dom';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   HomeIcon,
   FolderIcon,
@@ -29,12 +32,16 @@ interface NavLinkInfo {
   subLinks?: SubNavLinkInfo[];
 }
 
+/** Like react-router's NavLink: "/" only matches itself, other links also match their sub-pages. */
+const isLinkActive = (pathname: string, to: string) =>
+  to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`);
+
 const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
   const [openMenus, setOpenMenus] = useState<{ [key: string]: boolean }>({
     Analysis: true,
   });
 
-  const location = useLocation();
+  const pathname = usePathname() ?? '/';
   const { pubkey, logoutNostr } = useNostr();
 
   const toggleMenu = (name: string) => {
@@ -65,8 +72,8 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
       iconColor: 'text-blue-400',
       activeGlow: 'shadow-glow-purple',
       subLinks: [
-        { name: 'LD50', to: '/analysis' },
-        { name: 'GC-MS', to: '/analysis-xcms' },
+        { name: 'LD50', to: '/ld50' },
+        { name: 'GC-MS', to: '/gcms' },
         { name: 'Custom Observation', to: '/custom' },
       ],
     },
@@ -116,7 +123,7 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
           if (link.subLinks) {
             const isMenuOpen = !!openMenus[link.name];
             const isParentActive = link.subLinks.some(
-              (sub) => location.pathname === sub.to
+              (sub) => pathname === sub.to
             );
             return (
               <div key={link.name}>
@@ -139,51 +146,49 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
                 </button>
                 {isMenuOpen && (
                   <div className="ml-4 mt-1 pl-4 border-l border-gray-700/50 space-y-0.5">
-                    {link.subLinks.map((subLink) => (
-                      <NavLink
-                        key={subLink.name}
-                        to={subLink.to}
-                        className={({ isActive }) =>
-                          clsx(
+                    {link.subLinks.map((subLink) => {
+                      const isActive = isLinkActive(pathname, subLink.to);
+                      return (
+                        <Link
+                          key={subLink.name}
+                          href={subLink.to}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={clsx(
                             'flex items-center px-3 py-2 rounded-lg transition-all duration-200 text-xs font-medium',
                             isActive
                               ? 'bg-gray-700/60 text-white'
                               : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800/50'
-                          )
-                        }
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-gray-600 mr-2.5 flex-shrink-0" />
-                        {subLink.name}
-                      </NavLink>
-                    ))}
+                          )}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-gray-600 mr-2.5 flex-shrink-0" />
+                          {subLink.name}
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
               </div>
             );
           }
+          const isActive = isLinkActive(pathname, link.to!);
           return (
-            <NavLink
+            <Link
               key={link.name}
-              to={link.to!}
-              className={({ isActive }) =>
-                clsx(
-                  'flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 text-sm font-medium',
-                  isActive
-                    ? 'bg-gradient-to-r from-purple-600/80 to-violet-600/80 text-white shadow-glow-purple'
-                    : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/70'
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <link.icon className={clsx('h-5 w-5 flex-shrink-0', isActive ? 'text-white' : link.iconColor)} />
-                  <span>{link.name}</span>
-                  {isActive && (
-                    <span className="ml-auto w-1.5 h-1.5 rounded-full bg-white/70" />
-                  )}
-                </>
+              href={link.to!}
+              aria-current={isActive ? 'page' : undefined}
+              className={clsx(
+                'flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 text-sm font-medium',
+                isActive
+                  ? 'bg-gradient-to-r from-purple-600/80 to-violet-600/80 text-white shadow-glow-purple'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/70'
               )}
-            </NavLink>
+            >
+              <link.icon className={clsx('h-5 w-5 flex-shrink-0', isActive ? 'text-white' : link.iconColor)} />
+              <span>{link.name}</span>
+              {isActive && (
+                <span className="ml-auto w-1.5 h-1.5 rounded-full bg-white/70" />
+              )}
+            </Link>
           );
         })}
       </nav>
@@ -191,7 +196,7 @@ const Sidebar: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
       {/* Footer */}
       <div className="p-3 border-t border-gray-700/50">
         <Link
-          to="/feedback"
+          href="/feedback"
           className="flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 bg-purple-900/20 border border-purple-700/30 text-purple-300 hover:bg-purple-900/40 hover:border-purple-600/50 hover:text-purple-200"
         >
           <ChatBubbleBottomCenterTextIcon className="h-4 w-4" />

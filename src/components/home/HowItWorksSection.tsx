@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
@@ -26,7 +26,7 @@ const HowItWorksSection: React.FC = () => (
           transition={{ duration: 0.4, delay: i * 0.06 }}
         >
           <Link
-            to={`/how-it-works#${role.id}`}
+            href={`/how-it-works#${role.id}`}
             className={clsx(
               'group flex h-full flex-col rounded-xl border p-5 transition-all duration-200 hover:-translate-y-0.5',
               role.accent.border,
@@ -52,7 +52,7 @@ const HowItWorksSection: React.FC = () => (
     </div>
 
     <div className="mt-6 text-center">
-      <Link to="/how-it-works" className="inline-flex items-center gap-1.5 text-sm font-semibold text-purple-400 hover:text-purple-300">
+      <Link href="/how-it-works" className="inline-flex items-center gap-1.5 text-sm font-semibold text-purple-400 hover:text-purple-300">
         Read how it works, and what you need for each feature <ArrowRightIcon className="h-4 w-4" />
       </Link>
     </div>

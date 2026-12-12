@@ -1,7 +1,7 @@
 // components/profile/DataSharingPanel.tsx
 // The whole data-sharing flow in one place: requests to me, my requests, data shared with me.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import clsx from 'clsx';
 import {
   InboxArrowDownIcon,
@@ -35,14 +35,14 @@ const Person: React.FC<{ pubkey: string; role: string }> = ({ pubkey, role }) =>
   const p = getProfileForMessage(pubkey);
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Link to={`/profile/${pubkey}`} className="flex-shrink-0">
+      <Link href={`/profile/${pubkey}`} className="flex-shrink-0">
         <img src={p?.picture || DEFAULT_AVATAR} alt="" onError={fallbackToDefaultAvatar}
           className="h-9 w-9 rounded-full border border-gray-600 object-cover" />
       </Link>
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-white">
           <span className="font-normal text-gray-500">{role} </span>
-          <Link to={`/profile/${pubkey}`} className="hover:text-purple-300">{p?.name || shortNpub(pubkey)}</Link>
+          <Link href={`/profile/${pubkey}`} className="hover:text-purple-300">{p?.name || shortNpub(pubkey)}</Link>
         </p>
         <CopyValue value={toNpub(pubkey)} head={12} tail={6} tone="text-gray-500" className="text-xs" />
       </div>
@@ -341,7 +341,7 @@ const DataSharingPanel: React.FC = () => {
         <div className="space-y-3">
           {model.outgoing.length === 0 ? (
             <Empty icon={<PaperAirplaneIcon className="h-10 w-10" />} title="You have not asked for any data yet"
-              text={<>Find a dataset on a researcher's <Link to="/profiles" className="text-purple-300 hover:underline">profile</Link> or in a project logbook and press “Request access”.</>} />
+              text={<>Find a dataset on a researcher's <Link href="/profiles" className="text-purple-300 hover:underline">profile</Link> or in a project logbook and press “Request access”.</>} />
           ) : model.outgoing.map(req => (
             <Card key={req.id} tone={req.status === 'granted' ? 'good' : req.status === 'declined' ? 'bad' : 'default'}>
               <div className="flex flex-wrap items-start justify-between gap-2">
