@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useNftStory } from '../flow/kintagen-nft';
 import { useFlowConfig } from '@onflow/react-sdk';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
+import { PageSeo } from '../components/seo/RouteSeo';
 import { ArrowLeftIcon, ClockIcon, BeakerIcon, ArrowTopRightOnSquareIcon, CameraIcon } from '@heroicons/react/24/solid';
 
 // Components
@@ -35,8 +34,7 @@ const LogbookPage = () => {
     ownerAddress: ownerAddress,
   });
 
-  const pageTitle = projectName ? `${projectName} - KintaGen Logbook` : 'Logbook - KintaGen';
-  usePageTitle(pageTitle);
+  const pageTitle = projectName ? `${projectName} - KintaGen logbook` : undefined;
 
   // Effect to fetch the owner's Nostr profile
   useEffect(() => {
@@ -76,7 +74,6 @@ const LogbookPage = () => {
   if (isLoading) {
     return (
       <>
-        <Helmet><title>Loading Logbook...</title></Helmet>
         <div className="text-white text-center p-10">Loading NFT Logbook...</div>
       </>
     );
@@ -86,7 +83,7 @@ const LogbookPage = () => {
   if (error) {
     return (
        <>
-        <Helmet><title>Error</title></Helmet>
+        <PageSeo noindex />
         <div className="text-red-400 text-center p-10">Error fetching NFT data: {error.message}</div>
       </>
     );
@@ -96,7 +93,7 @@ const LogbookPage = () => {
   if (!story || story.length === 0) {
     return (
       <>
-        <Helmet><title>Logbook Not Found</title></Helmet>
+        <PageSeo title="Logbook not found - KintaGen" noindex />
         <div className="text-gray-400 text-center p-10">No log history found for this NFT.</div>
       </>
     );
@@ -104,10 +101,14 @@ const LogbookPage = () => {
 
   return (
     <div className="bg-gray-900 min-h-screen text-white sm:p-2 lg:p-4">
-      <Helmet>
-        <title>{pageTitle}</title>
-        <meta name="description" content={`On-chain logbook for ${projectName || 'this project'}.`} />
-      </Helmet>
+      <PageSeo
+        title={pageTitle}
+        description={
+          projectName
+            ? `Public, append-only on-chain logbook of the research project "${projectName}" on Flow: ${story.length} entr${story.length === 1 ? 'y' : 'ies'} with IPFS results and input hashes.`
+            : undefined
+        }
+      />
 
       <div className="max-w-4xl mx-auto">
         <div className="mb-6 flex flex-wrap justify-between items-center gap-2"> {/* Adjusted for back button and profile */}

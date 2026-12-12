@@ -1,6 +1,4 @@
 import React, { useState, useCallback } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { usePageTitle } from '../hooks/usePageTitle';
 import { 
     ArrowUpTrayIcon, 
     DocumentTextIcon, 
@@ -26,7 +24,6 @@ interface VerificationResult {
 
 // --- The Main Component, Corrected to Handle All Analysis Types ---
 export default function VerificationPage() {
-  usePageTitle('Data Verification - KintaGen');
   
   const [metadata, setMetadata] = useState<AnalysisMetadata | null>(null);
   const [analysisType, setAnalysisType] = useState<AnalysisType>('unknown');
@@ -178,13 +175,6 @@ export default function VerificationPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Data Verification - KintaGen</title>
-        <meta name="description" content="Verify the integrity of your analysis input data by comparing calculated hashes with recorded metadata. Ensure data authenticity and prevent tampering." />
-        <meta name="keywords" content="data verification, hash verification, data integrity, scientific verification" />
-        <meta property="og:title" content="Data Verification - KintaGen" />
-        <meta property="og:description" content="Verify the integrity of your analysis input data by comparing calculated hashes with recorded metadata." />
-      </Helmet>
       <div className="max-w-4xl mx-auto flex flex-col gap-6 md:p-4">
         <PageHeader
           className="mb-0"
