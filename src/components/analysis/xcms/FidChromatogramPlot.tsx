@@ -1,7 +1,7 @@
-import React, { useMemo, useImperativeHandle, useRef, forwardRef } from 'react';
-import BasePlot from 'react-plotly.js';
-import Plotly from 'plotly.js';
-import { Layout, Data } from 'plotly.js';
+import { useMemo, useImperativeHandle, useRef, forwardRef } from 'react';
+import type { Layout, Data, Config } from 'plotly.js';
+import { PlotlyChart, type PlotlyChartHandle } from '../gcms/PlotlyChart';
+import { useIsTouch } from '../../../hooks/useMediaQuery';
 
 // --- Interfaces ---
 interface ChromatogramPoint { rt_min: number; intensity: number; }
@@ -28,7 +28,8 @@ export const FidChromatogramPlot = forwardRef<PlotRef, FidChromatogramPlotProps>
   multiFileChromatograms
 }, ref) => {
   
-  const plotComponentRef = useRef<BasePlot>(null);
+  const plotComponentRef = useRef<PlotlyChartHandle>(null);
+  const touch = useIsTouch();
 
   const { plotData, maxIntensity } = useMemo(() => {
     
@@ -115,7 +116,7 @@ export const FidChromatogramPlot = forwardRef<PlotRef, FidChromatogramPlotProps>
       y: topPeaks.map(p => peakDetailsMap.get(p.rt_minutes)?.peak_height || 0),
       text: topPeaks.map(p => `#${p.peak_number}`), // Label Text
       type: 'scatter', 
-      mode: 'markers+text', // Show Dot AND Text
+      mode: 'text+markers', // Show Dot AND Text
       name: 'Top Peaks',
       textposition: 'top center', // Position text above the dot
       textfont: {
@@ -138,15 +139,15 @@ export const FidChromatogramPlot = forwardRef<PlotRef, FidChromatogramPlotProps>
   }, [smoothedChromatogramData, integratedPeaks, quantReportData, topPeakNumbers, multiFileChromatograms]);
   
   const plotLayout = useMemo((): Partial<Layout> => ({
-      title: multiFileChromatograms && multiFileChromatograms.length > 1 ? 'Alignment Verification (TIC Overlay)' : 'Chromatogram Analysis', 
+      title: { text: multiFileChromatograms && multiFileChromatograms.length > 1 ? 'Alignment Verification (TIC Overlay)' : 'Chromatogram Analysis' },
       xaxis: { 
-          title: 'Retention Time (minutes)',
+          title: { text: 'Retention Time (minutes)' },
           showgrid: true,
           gridcolor: '#e5e7eb',
           zeroline: false
       }, 
       yaxis: { 
-          title: 'Intensity', 
+          title: { text: 'Intensity' },
           range: [0, maxIntensity * 1.1],
           showgrid: true,
           gridcolor: '#e5e7eb',
@@ -160,28 +161,26 @@ export const FidChromatogramPlot = forwardRef<PlotRef, FidChromatogramPlotProps>
       dragmode: 'zoom',
   }), [maxIntensity, multiFileChromatograms]);
 
-  const plotConfig = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toggleSpikelines'] };
+  const plotConfig = useMemo<Partial<Config>>(
+    () => ({ responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toggleSpikelines'] }),
+    []
+  );
 
   useImperativeHandle(ref, () => ({
     exportPlotImage: async () => {
-      const plotElement = plotComponentRef.current?.el;
-      if (plotElement) {
-        try { return await Plotly.toImage(plotElement, { format: 'png', width: 1200, height: 700, scale: 1 }); } 
-        catch (error) { console.error("Failed to export plot image:", error); return null; }
-      }
-      return null;
+      return (await plotComponentRef.current?.toImage({ width: 1200, height: 700 })) ?? null;
     }
   }), []);
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+    <div className="bg-white border border-gray-200 rounded-lg p-2 sm:p-4 shadow-sm">
       {plotData.length > 0 ? (
-        <div className="relative h-96 w-full">
-          <BasePlot ref={plotComponentRef} data={plotData} layout={plotLayout} config={plotConfig} style={{ width: '100%', height: '100%' }} />
-          <p className="text-xs text-gray-500 mt-2 text-center"> 
-             {multiFileChromatograms && multiFileChromatograms.length > 1 
-              ? "Overlay of aligned samples. Use legend to toggle files." 
-              : "Click and drag to zoom. Double-click to reset view."}
+        <div className="relative w-full">
+          <PlotlyChart ref={plotComponentRef} data={plotData} layout={plotLayout} config={plotConfig} className="h-96 w-full" />
+          <p className="text-xs text-gray-500 mt-2 text-center">
+             {multiFileChromatograms && multiFileChromatograms.length > 1
+              ? "Overlay of aligned samples. Use legend to toggle files."
+              : touch ? "Tap a peak for its details." : "Click and drag to zoom. Double-click to reset view."}
           </p>
         </div>
       ) : (

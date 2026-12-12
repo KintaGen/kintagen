@@ -1,8 +1,8 @@
 // components/analysis/gcms/BpcPlotDisplay.tsx
 
 import React, { useMemo } from 'react';
-import Plot from 'react-plotly.js';
-import { Layout } from 'plotly.js';
+import type { Config, Data, Layout } from 'plotly.js';
+import { PlotlyChart } from '../gcms/PlotlyChart';
 
 // Interfaces (no changes needed)
 interface BpcPoint {
@@ -103,22 +103,16 @@ export const BpcPlotDisplay: React.FC<BpcPlotDisplayProps> = ({ bpcData, topFeat
     };
   }, []);
 
-  const plotConfig = {
-    responsive: true,
-    displaylogo: false,
-    modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toggleSpikelines']
-  };
+  const plotConfig = useMemo<Partial<Config>>(
+    () => ({ responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toggleSpikelines'] }),
+    []
+  );
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+    <div className="bg-white border border-gray-200 rounded-lg p-2 sm:p-4 shadow-sm">
       {plotData.length > 0 ? (
-        <div className="relative h-96 w-full">
-          <Plot
-            data={plotData}
-            layout={plotLayout}
-            config={plotConfig}
-            style={{ width: '100%', height: '100%' }}
-          />
+        <div className="relative w-full">
+          <PlotlyChart data={plotData as Data[]} layout={plotLayout} config={plotConfig} className="h-96 w-full" />
           <p className="text-xs text-gray-500 mt-2 text-center">
             Click and drag to zoom. Double-click to reset view.
           </p>
