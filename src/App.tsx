@@ -23,7 +23,7 @@ import NostrLoginModal from './components/NostrLoginModal';
 import KeyBackupBanner from './components/nostr/KeyBackupBanner';
 
 import GlobalJobStatusToast from './components/GlobalJobStatusToast';
-import RouteSeo from './components/seo/RouteSeo';
+import { SeoProvider } from './components/seo/RouteSeo';
 import { FlowProvider } from '@onflow/react-sdk';
 
 
@@ -129,7 +129,7 @@ const App: React.FC = () => {
       <NostrProvider>
         <HashRouter>
           {/* Title, description, canonical and social tags of the current route. */}
-          <RouteSeo />
+          <SeoProvider>
           <JobProvider>
             {/* --- This is the main layout container --- */}
             <div className="bg-gray-900 min-h-screen text-gray-200 flex">
@@ -180,6 +180,7 @@ const App: React.FC = () => {
             <ToastManager />
             <GlobalNostrLoginModal />
           </JobProvider>
+          </SeoProvider>
         </HashRouter>
       </NostrProvider>
     </FlowProvider>

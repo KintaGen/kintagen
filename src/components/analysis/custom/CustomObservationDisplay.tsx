@@ -180,7 +180,7 @@ export const CustomObservationDisplay: React.FC<CustomObservationDisplayProps> =
     <div className="space-y-8 my-8 animate-fadeIn">
       
       {/* 1. Main Content Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8">
         
         {/* Left: Image */}
         <div className="bg-gray-800 p-4 rounded-lg shadow-lg border border-gray-700 flex items-center justify-center bg-gray-900/50">
@@ -195,7 +195,7 @@ export const CustomObservationDisplay: React.FC<CustomObservationDisplayProps> =
         <div className="space-y-6">
           
           {/* Header Info */}
-          <div className="bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700">
+          <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg border border-gray-700 min-w-0">
             <h2 className="text-2xl font-bold text-white mb-2">{observationData.title}</h2>
             <div className="flex items-center text-gray-400 text-sm mb-4">
               <CalendarDaysIcon className="h-4 w-4 mr-1" />
@@ -209,7 +209,7 @@ export const CustomObservationDisplay: React.FC<CustomObservationDisplayProps> =
           </div>
 
           {/* Attributes List */}
-          <div className="bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700">
+          <div className="bg-gray-800 p-4 sm:p-6 rounded-lg shadow-lg border border-gray-700 min-w-0">
             <h3 className="text-lg font-semibold text-white mb-4 flex items-center">
               <TagIcon className="h-5 w-5 mr-2 text-green-500" />
               Recorded Attributes

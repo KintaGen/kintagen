@@ -150,8 +150,8 @@ export const GcmsAnalysisResultsDisplay: React.FC<GcmsAnalysisResultsDisplayProp
       ) : results ? (
         <GcmsResultsView results={results} chromatogramRef={chromatogramRef} />
       ) : (
-        <div className="rounded-lg border border-gray-700 bg-gray-800 p-6">
-          <h2 className="mb-4 text-2xl font-bold text-white">GC-MS Analysis Results</h2>
+        <div className="min-w-0 rounded-lg border border-gray-700 bg-gray-800 p-3 sm:p-6">
+          <h2 className="mb-4 text-xl sm:text-2xl font-bold text-white">GC-MS Analysis Results</h2>
           <LegacyGcmsResults
             results={rawResults}
             chromatogramPlotRef={legacyChromatogramRef}

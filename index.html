@@ -13,27 +13,27 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet" />
-  <!-- Defaults for crawlers and link previews that do not run JavaScript; react-helmet-async
-       (src/components/seo/RouteSeo.tsx) replaces them per page once the app has loaded (data-rh marks them as
-       Helmet's, so they are swapped rather than duplicated). -->
-  <title>KintaGen - Verifiable research logbook on Flow</title>
-  <meta data-rh="true" name="description"
+  <!-- Defaults for crawlers and link previews that do not run JavaScript. Once the app runs,
+       src/components/seo/RouteSeo.tsx removes the tags marked data-seo-default and renders the
+       current page's own. -->
+  <title data-seo-default>KintaGen - Verifiable research logbook on Flow</title>
+  <meta data-seo-default name="description"
     content="KintaGen is a verifiable research logbook on the Flow blockchain: run GC-MS and LD50 dose-response analyses, record SHA-256 fingerprints of the inputs, keep results on IPFS, and share raw data encrypted with your Nostr identity." />
-  <link data-rh="true" rel="canonical" href="https://kintagendemo.vercel.app/" />
-  <meta data-rh="true" property="og:type" content="website" />
-  <meta data-rh="true" property="og:site_name" content="KintaGen" />
-  <meta data-rh="true" property="og:title" content="KintaGen - Verifiable research logbook on Flow" />
-  <meta data-rh="true" property="og:description"
+  <link data-seo-default rel="canonical" href="https://kintagendemo.vercel.app/" />
+  <meta data-seo-default property="og:type" content="website" />
+  <meta data-seo-default property="og:site_name" content="KintaGen" />
+  <meta data-seo-default property="og:title" content="KintaGen - Verifiable research logbook on Flow" />
+  <meta data-seo-default property="og:description"
     content="Run GC-MS and LD50 analyses, fingerprint every input with SHA-256, keep results on IPFS and log them to a project logbook on Flow." />
-  <meta data-rh="true" property="og:url" content="https://kintagendemo.vercel.app/" />
-  <meta data-rh="true" property="og:image" content="https://kintagendemo.vercel.app/og-image.png" />
-  <meta data-rh="true" property="og:image:width" content="1200" />
-  <meta data-rh="true" property="og:image:height" content="630" />
-  <meta data-rh="true" name="twitter:card" content="summary_large_image" />
-  <meta data-rh="true" name="twitter:title" content="KintaGen - Verifiable research logbook on Flow" />
-  <meta data-rh="true" name="twitter:description"
+  <meta data-seo-default property="og:url" content="https://kintagendemo.vercel.app/" />
+  <meta data-seo-default property="og:image" content="https://kintagendemo.vercel.app/og-image.png" />
+  <meta data-seo-default property="og:image:width" content="1200" />
+  <meta data-seo-default property="og:image:height" content="630" />
+  <meta data-seo-default name="twitter:card" content="summary_large_image" />
+  <meta data-seo-default name="twitter:title" content="KintaGen - Verifiable research logbook on Flow" />
+  <meta data-seo-default name="twitter:description"
     content="Run GC-MS and LD50 analyses, fingerprint every input with SHA-256, keep results on IPFS and log them to a project logbook on Flow." />
-  <meta data-rh="true" name="twitter:image" content="https://kintagendemo.vercel.app/og-image.png" />
+  <meta data-seo-default name="twitter:image" content="https://kintagendemo.vercel.app/og-image.png" />
 </head>
 
 <body>
