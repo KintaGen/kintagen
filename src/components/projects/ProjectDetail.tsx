@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { XMarkIcon, ClockIcon, BeakerIcon, BookOpenIcon } from '@heroicons/react/24/solid';
 import { useNftStory } from '../../flow/kintagen-nft';
 import { type ProjectWithStringId } from '../../types';
@@ -59,7 +59,7 @@ const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, onClose }) => {
                 <p className="text-gray-300 flex-1 min-w-0 break-words sm:pr-4">{project.description}</p>
                 {/* CRITICAL FIX: Use `project.owner` for the link, which is always available */}
                 <Link
-                  to={`/logbook/${project.owner}/${project.nft_id}`}
+                  href={`/logbook/${project.owner}/${project.nft_id}`}
                   className="flex-shrink-0 self-start inline-flex items-center gap-2 bg-purple-600 text-white px-3 py-1.5 rounded-md hover:bg-purple-500 transition-colors text-sm font-semibold"
                 >
                   <BookOpenIcon className="h-4 w-4" />

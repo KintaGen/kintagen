@@ -906,5 +906,6 @@ export const useNostr = () => {
 /** Live relay health (re-renders when a relay connects or fails). */
 export const useRelayHealth = (): RelayHealth[] => {
   const { pool } = useNostr();
-  return useSyncExternalStore(pool.health.subscribe, pool.health.getSnapshot);
+  // The server render (and hydration) see the pool as created: every relay still 'unknown'.
+  return useSyncExternalStore(pool.health.subscribe, pool.health.getSnapshot, pool.health.getSnapshot);
 };

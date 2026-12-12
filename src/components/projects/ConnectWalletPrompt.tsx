@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useFlowCurrentUser } from '@onflow/react-sdk';
 import { WalletIcon } from '@heroicons/react/24/solid';
 import { useNostr } from '../../contexts/NostrContext'; // Import useNostr
@@ -30,7 +30,7 @@ const ConnectWalletPrompt = () => {
       </button>
       <p className="mt-4 text-xs text-gray-500">
         Just exploring? You can browse all projects below and{' '}
-        <Link to="/analysis" className="text-purple-400 hover:text-purple-300">run a demo analysis</Link> without a wallet.
+        <Link href="/ld50" className="text-purple-400 hover:text-purple-300">run a demo analysis</Link> without a wallet.
       </p>
     </div>
   );

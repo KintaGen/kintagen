@@ -1,6 +1,6 @@
 // components/profile/RequestAccessButton.tsx
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ArrowPathIcon, CheckCircleIcon, ClockIcon, KeyIcon, XCircleIcon } from '@heroicons/react/24/solid';
 import { useNostr } from '../../contexts/NostrContext';
 import { buildShareModel, findGrantForMe, findMyRequest } from './shareModel';
@@ -39,7 +39,7 @@ const RequestAccessButton: React.FC<Props> = ({ owner, cid, sourceEventId }) => 
 
   if (grant || mine?.status === 'granted') {
     return (
-      <Link to="/my-profile?tab=sharing" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700/30 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-700/50">
+      <Link href="/my-profile?tab=sharing" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700/30 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-700/50">
         <CheckCircleIcon className="h-3.5 w-3.5" /> Access granted · open in My Profile
       </Link>
     );

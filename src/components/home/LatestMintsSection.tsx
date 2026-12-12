@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react'; // Added useState and useEff
 import { CubeIcon, PhotoIcon, ArrowTopRightOnSquareIcon } from '@heroicons/react/24/solid';
 import { useLatestNfts } from '../../flow/kintagen-nft';
 import { useFlowConfig } from '@onflow/react-sdk';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useNostr } from '../../contexts/NostrContext'; // Import useNostr
 import { ipfsUrl } from '../../utils/ipfsGateway';
 
@@ -70,7 +70,7 @@ const NftCard: React.FC<{ nft: LatestNftInfo }> = ({ nft }) => {
 
   return (
     <Link
-      to={`/logbook/${nft.owner}/${nft.id}`}
+      href={`/logbook/${nft.owner}/${nft.id}`}
       className="block bg-gray-800/50 rounded-lg border border-gray-700 group relative overflow-hidden
                  transition-all duration-300 ease-in-out hover:border-purple-500 hover:scale-[1.03] hover:bg-gray-800"
     >
