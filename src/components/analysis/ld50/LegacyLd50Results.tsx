@@ -48,7 +48,7 @@ export const LegacyLd50Results: React.FC<{ results: Record<string, unknown> | nu
 
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-      <div className="space-y-4 rounded-lg bg-gray-800 p-5">
+      <div className="space-y-4 rounded-lg bg-gray-800 p-3 sm:p-5">
         <div className="border-b border-gray-700 pb-3">
           <h2 className="text-xl font-semibold text-white">Key metrics</h2>
           <p className="text-xs text-gray-400">Earlier analysis (R worker, two-parameter log-logistic model).</p>
@@ -93,7 +93,7 @@ export const LegacyLd50Results: React.FC<{ results: Record<string, unknown> | nu
           LD10/LD90 and the statistical comparison of curves are available for analyses run since the Python worker.
         </p>
       </div>
-      <div className="flex min-h-[320px] flex-col justify-center rounded-lg bg-gray-800 p-5">
+      <div className="flex min-h-[320px] flex-col justify-center rounded-lg bg-gray-800 p-3 sm:p-5">
         <h2 className="mb-4 text-center text-xl font-semibold text-white">Dose-response plot</h2>
         {plot ? (
           <img src={plot} alt="LD50 dose-response curve" className="h-auto w-full rounded-lg bg-white p-1" />

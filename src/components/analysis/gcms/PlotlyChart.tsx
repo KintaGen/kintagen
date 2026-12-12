@@ -93,10 +93,14 @@ export function compactLayout(layout: Partial<Layout>, width: number): Partial<L
   const m = isRecord(layout.margin) ? layout.margin : {};
   const num = (v: unknown, d: number) => (typeof v === 'number' ? v : d);
   const showLegend = layout.showlegend !== false && !(isRecord(layout.legend) && (layout.legend as AnyRecord).visible === false);
+  // Labels placed right of the plot (paper x >= 1, e.g. "LD50" level marks) keep room on that side.
+  const labelsRight = (layout.annotations ?? []).some(
+    (a) => isRecord(a) && a.xref === 'paper' && typeof a.x === 'number' && a.x >= 1
+  );
   out.margin = {
     ...m,
     l: Math.min(num(m.l, 80), 44),
-    r: Math.min(num(m.r, 80), 10),
+    r: Math.min(num(m.r, 80), labelsRight ? 40 : 10),
     t: Math.min(num(m.t, 100), hasTitle ? 34 : 12),
     b: Math.min(num(m.b, 80), 40),
     pad: 0,
