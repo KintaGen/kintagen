@@ -134,7 +134,7 @@ const App: React.FC = () => {
               {/* 4. Pass the state to the Sidebar */}
               <Sidebar isOpen={isSidebarOpen} />
 
-              <div className="flex flex-col flex-1 md:ml-64">
+              <div className="flex flex-col flex-1 min-w-0 md:ml-64">
 
                 {/* 5. Add the mobile-only Header */}
                 <Header toggleSidebar={toggleSidebar} />

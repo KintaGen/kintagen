@@ -401,14 +401,14 @@ export const PeakDetail: React.FC<PeakDetailProps> = ({ sample, peakNumber, matc
       </div>
 
       {match && (
-        <div className="flex">
+        <div className="flex flex-col gap-3 md:flex-row">
           <MatchDetails match={match} />
           {match.alternatives && match.alternatives.length > 0 && (
-            <div className="ml-3 bg-gray-900 border border-gray-700 rounded-lg p-3 text-xs text-gray-300 space-y-1 flex-1">
+            <div className="min-w-0 bg-gray-900 border border-gray-700 rounded-lg p-3 text-xs text-gray-300 space-y-1 flex-1">
               <div className="text-[10px] uppercase tracking-wide text-gray-500">Other hits</div>
               {match.alternatives.map((a) => (
                 <div key={`${a.match_name}-${a.match_score}`} className="flex justify-between gap-3">
-                  <span className="break-words">{a.match_name}</span>
+                  <span className="min-w-0 break-words">{a.match_name}</span>
                   <span className="text-gray-500 shrink-0">{a.match_score != null ? Math.round(a.match_score) : "—"}</span>
                 </div>
               ))}
