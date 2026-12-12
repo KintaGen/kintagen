@@ -9,6 +9,9 @@ import NostrEphemeralKeyInfo from '../components/feedback/NostrEphemeralKeyInfo'
 import PageHeader from '../components/PageHeader';
 import InfoPopover from '../components/InfoPopover';
 import { shortNpub, DEFAULT_AVATAR, fallbackToDefaultAvatar } from '../components/nostr/identity';
+import RelayStatus from '../components/nostr/RelayStatus';
+import { RelaysUnreachable, PublishSummary } from '../components/nostr/RelayNotice';
+import type { PublishReport } from '../contexts/NostrContext';
 
 // After this long without any answer from the relays, tell the user instead of spinning forever.
 const RELAY_SLOW_MS = 10000;
@@ -22,6 +25,8 @@ const FeedbackPage: React.FC = () => {
     isLoading: isNostrConnecting,
     feedbackMessages,
     isLoadingFeedbackMessages,
+    feedbackStatus,
+    refreshFeedback,
     sendFeedback,
     getNostrTime,
     getProfileForMessage,
@@ -32,6 +37,7 @@ const FeedbackPage: React.FC = () => {
   const [feedbackText, setFeedbackText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [sendReport, setSendReport] = useState<PublishReport | null>(null);
 
   // Show the key backup/reuse help when the identity is a freshly generated key.
   const isEphemeralLogin = loginMethod === 'generated';
@@ -46,13 +52,13 @@ const FeedbackPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [isLoadingFeedbackMessages]);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const messagesBoxRef = useRef<HTMLDivElement>(null);
+  // Scroll the message box (not the whole page) to the newest message.
   useEffect(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [feedbackMessages]);
+    const box = messagesBoxRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [feedbackMessages, isLoadingFeedbackMessages]);
 
 
   const handleSubmitFeedback = async (e: React.FormEvent) => {
@@ -67,9 +73,10 @@ const FeedbackPage: React.FC = () => {
 
     setIsSending(true);
     setSendError(null);
+    setSendReport(null);
 
     try {
-      await sendFeedback(feedbackText, FEEDBACK_GROUP_CHAT_ID);
+      setSendReport(await sendFeedback(feedbackText, FEEDBACK_GROUP_CHAT_ID));
       setFeedbackText('');
     } catch (err: any) {
       console.error("Failed to publish feedback:", err);
@@ -99,9 +106,12 @@ const FeedbackPage: React.FC = () => {
         />
 
         <div className="bg-gray-800 rounded-lg shadow-xl border border-gray-700 p-4 mb-6">
-          <h2 className="text-xl font-semibold mb-4 border-b border-gray-700 pb-3">Community Feedback</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-700 pb-3">
+            <h2 className="text-xl font-semibold">Community Feedback</h2>
+            <RelayStatus onRetry={refreshFeedback} />
+          </div>
 
-          <div className="messages-container h-96 overflow-y-auto pr-2 mb-4 custom-scrollbar">
+          <div ref={messagesBoxRef} className="messages-container h-96 overflow-y-auto pr-2 mb-4 custom-scrollbar">
             {isLoadingFeedbackMessages && !relaysSlow && (
               <div className="text-center text-gray-400 py-8">Loading messages from Nostr relays…</div>
             )}
@@ -111,7 +121,10 @@ const FeedbackPage: React.FC = () => {
                 <span>The Nostr relays haven't answered yet. They may be slow or blocked on your network. Messages will appear here as soon as a relay responds; reloading the page can also help.</span>
               </div>
             )}
-            {!isLoadingFeedbackMessages && feedbackMessages.length === 0 && (
+            {!isLoadingFeedbackMessages && feedbackMessages.length === 0 && feedbackStatus.state === 'unreachable' && (
+              <div className="my-6"><RelaysUnreachable what="the feedback messages" onRetry={refreshFeedback} /></div>
+            )}
+            {!isLoadingFeedbackMessages && feedbackMessages.length === 0 && feedbackStatus.state !== 'unreachable' && (
               <div className="text-center text-gray-500 py-8">No feedback yet. Be the first!</div>
             )}
             {!isLoadingFeedbackMessages && feedbackMessages.map((msg) => {
@@ -130,14 +143,14 @@ const FeedbackPage: React.FC = () => {
                       />
                     </Link>
                   )}
-                  <div className={`flex flex-col max-w-[75%] ${isCurrentUser ? 'items-end' : 'items-start'}`}>
-                    <div className="flex items-baseline gap-2 mb-1">
-                      <span className={`font-semibold ${isCurrentUser ? 'text-purple-300' : 'text-cyan-300'}`}>
+                  <div className={`flex min-w-0 flex-col max-w-[75%] ${isCurrentUser ? 'items-end' : 'items-start'}`}>
+                    <div className="flex min-w-0 max-w-full items-baseline gap-2 mb-1">
+                      <span className={`truncate font-semibold ${isCurrentUser ? 'text-purple-300' : 'text-cyan-300'}`}>
                         {senderProfile?.name || shortNpub(msg.pubkey)}
                       </span>
-                      <span className="text-xs text-gray-500">{getNostrTime(msg.created_at)}</span>
+                      <span className="flex-shrink-0 text-xs text-gray-500" title={new Date(msg.created_at * 1000).toLocaleString()}>{getNostrTime(msg.created_at)}</span>
                     </div>
-                    <div className={`p-3 rounded-lg ${isCurrentUser ? 'bg-purple-700' : 'bg-gray-700'} text-white break-words`}>
+                    <div className={`max-w-full p-3 rounded-lg ${isCurrentUser ? 'bg-purple-700' : 'bg-gray-700'} text-white whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>
                       {msg.content}
                     </div>
                   </div>
@@ -154,13 +167,12 @@ const FeedbackPage: React.FC = () => {
                 </div>
               );
             })}
-            <div ref={messagesEndRef} />
           </div>
 
 
-          <form onSubmit={handleSubmitFeedback} className="flex gap-2">
+          <form onSubmit={handleSubmitFeedback} className="flex flex-col gap-2 sm:flex-row">
             <textarea
-              className="flex-grow p-3 rounded-lg bg-gray-700 border border-gray-600 focus:border-purple-500 focus:ring focus:ring-purple-500 focus:ring-opacity-50 text-white placeholder-gray-400 resize-none h-24"
+              className="min-w-0 flex-grow p-3 rounded-lg bg-gray-700 border border-gray-600 focus:border-purple-500 focus:ring focus:ring-purple-500 focus:ring-opacity-50 text-white placeholder-gray-400 resize-none h-24"
               placeholder={currentUserPubkey ? "Type your feedback here (public)..." : "Connect a Nostr identity to post..."}
               value={feedbackText}
               onChange={(e) => setFeedbackText(e.target.value)}
@@ -182,8 +194,9 @@ const FeedbackPage: React.FC = () => {
             </button>
           </form>
           {sendError && (
-            <p className="text-red-400 text-sm mt-3 text-center">{sendError}</p>
+            <p className="text-red-400 text-sm mt-3 text-center break-words">{sendError}</p>
           )}
+          {sendReport && <PublishSummary report={sendReport} className="mt-2 text-center" />}
           {!currentUserPubkey && (
              <p className="text-gray-400 text-sm mt-3 text-center">
                 Reading is open to everyone. To post, connect a Nostr identity (any method works).

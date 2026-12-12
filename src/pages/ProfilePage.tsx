@@ -1,6 +1,7 @@
 // pages/ProfilePage.tsx
 import React, { useState, useEffect } from 'react';
-import { useNostr, type NostrLink } from '../contexts/NostrContext';
+import { useSearchParams } from 'react-router-dom';
+import { useNostr, type NostrLink, type PublishReport } from '../contexts/NostrContext';
 import { useFlowCurrentUser } from '@onflow/react-sdk';
 import { Link } from 'react-router-dom';
 import {
@@ -15,9 +16,6 @@ import {
     ShareIcon,
     EnvelopeIcon,
     LockClosedIcon,
-    LockOpenIcon,
-    ClipboardDocumentIcon,
-    CheckIcon,
     ExclamationTriangleIcon
 } from '@heroicons/react/24/solid';
 import { Helmet } from 'react-helmet-async';
@@ -25,22 +23,25 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import NostrInfo from '../components/profile/NostrInfo';
 import ProjectGrid from '../components/projects/ProjectGrid';
 import { useNftsByOwner } from '../flow/kintagen-nft';
-import DataShareRequests from '../components/profile/DataShareRequests';
-import DataSharedRequests from '../components/profile/DataSharedRequests';
+import DataSharingPanel from '../components/profile/DataSharingPanel';
+import CopyValue from '../components/nostr/CopyValue';
+import RelayStatus from '../components/nostr/RelayStatus';
+import { RelaysUnreachable, PublishSummary } from '../components/nostr/RelayNotice';
 import ConnectWalletPrompt from '../components/projects/ConnectWalletPrompt';
 import SecureDataLogs from '../components/profile/SecureDataLogs';
 import InfoPopover from '../components/InfoPopover';
-import { DEFAULT_AVATAR, fallbackToDefaultAvatar, LOGIN_METHOD_LABEL, shortNpub, toNpub } from '../components/nostr/identity';
+import { DEFAULT_AVATAR, fallbackToDefaultAvatar, LOGIN_METHOD_LABEL, LOGIN_METHOD_NOTE, shortNpub, toNpub } from '../components/nostr/identity';
+import { safeHttpUrl } from '../components/nostr/profileParse';
 
-type ProfileTab = 'profile' | 'nfts' | 'requests' | 'secure-logs' | 'data-shared';
+type ProfileTab = 'profile' | 'nfts' | 'sharing' | 'secure-logs';
+const TAB_IDS: ProfileTab[] = ['profile', 'nfts', 'sharing', 'secure-logs'];
 
 // One line per tab so it is clear what each one is for.
 const TAB_HINTS: Record<ProfileTab, string> = {
     profile: 'Your public Nostr profile. Saving publishes a signed update to public relays; other Nostr apps can show it too.',
     nfts: 'Project NFTs (logbooks) owned by your connected Flow wallet.',
-    requests: 'Researchers asking for your encrypted data. Granting re-encrypts the file for them in your browser and sends them an encrypted Nostr message.',
+    sharing: 'Requests for your encrypted data, the requests you sent, and data others shared with you.',
     'secure-logs': 'Raw data you encrypted with Secure Mode. Files sit on IPFS, encrypted; only your key can open them.',
-    'data-shared': 'Data others shared with you, and the access requests you sent.',
 };
 
 const ProfilePage: React.FC = () => {
@@ -51,6 +52,9 @@ const ProfilePage: React.FC = () => {
         pubkey,
         privKey,
         profile,
+        profileStatus,
+        refreshProfile,
+        encryptedMessages,
         connectWithFlow,
         updateProfile,
         isLoading: isNostrLoading,
@@ -59,8 +63,13 @@ const ProfilePage: React.FC = () => {
         openNostrLoginModal
     } = useNostr();
 
-    const [activeTab, setActiveTab] = useState<ProfileTab>('profile');
-    const [copiedNpub, setCopiedNpub] = useState(false);
+    // The tab is kept in the URL (e.g. #/my-profile?tab=sharing) so it can be linked to.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const tabParam = searchParams.get('tab') as ProfileTab | null;
+    const activeTab: ProfileTab = tabParam && TAB_IDS.includes(tabParam) ? tabParam : 'profile';
+    const setActiveTab = (tab: ProfileTab) => setSearchParams(tab === 'profile' ? {} : { tab }, { replace: true });
+    const [saveReport, setSaveReport] = useState<PublishReport | null>(null);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const [name, setName] = useState('');
     const [about, setAbout] = useState('');
@@ -98,29 +107,42 @@ const ProfilePage: React.FC = () => {
     };
 
     const handleSave = async () => {
+        if (profileStatus === 'unreachable' && !window.confirm(
+            "Your existing profile could not be loaded, so saving now may replace it with only what is in this form. Save anyway?"
+        )) return;
         setIsSaving(true);
+        setSaveError(null);
+        setSaveReport(null);
         try {
-            const validLinks = links.filter(l => l.title.trim() !== '' && l.url.trim() !== '');
-            await updateProfile(name, about, validLinks, flowWalletAddress, picture);
+            const validLinks = links
+                .map(l => ({ title: l.title.trim(), url: l.url.trim() }))
+                .filter(l => l.title !== '' && l.url !== '')
+                .map(l => ({ ...l, url: /^[a-z]+:\/\//i.test(l.url) ? l.url : `https://${l.url}` }));
+            const report = await updateProfile(name, about, validLinks, flowWalletAddress, picture);
+            setSaveReport(report);
             setLinks(validLinks);
             setIsEditing(false);
-        } catch {
-            alert('Could not save your profile: no Nostr relay accepted it. Check your connection and try again.');
+        } catch (err: any) {
+            setSaveError(err?.message || 'Could not save your profile: no Nostr relay accepted it.');
         } finally {
             setIsSaving(false);
         }
     };
 
+    const pendingRequests = (() => {
+        if (!pubkey) return 0;
+        // Requests addressed to me without a later grant from me (cheap count for the tab badge).
+        const granted = new Set(encryptedMessages
+            .filter(e => e.pubkey === pubkey && e.tags.some(t => t[0] === 'O' && t[1].endsWith('-datasharing')))
+            .map(e => `${e.tags.find(t => t[0] === 'p')?.[1]}|${e.tags.find(t => t[0] === 'I')?.[1]}`));
+        return new Set(encryptedMessages
+            .filter(e => e.pubkey !== pubkey && e.tags.some(t => t[0] === 'O' && t[1].endsWith('-datashare')))
+            .map(e => `${e.pubkey}|${e.tags.find(t => t[0] === 'C')?.[1]}`)
+            .filter(k => !granted.has(k))).size;
+    })();
+
     const currentProfilePicture = picture || profile?.picture || DEFAULT_AVATAR;
 
-    const copyNpub = async () => {
-        if (!pubkey) return;
-        try {
-            await navigator.clipboard.writeText(toNpub(pubkey));
-            setCopiedNpub(true);
-            setTimeout(() => setCopiedNpub(false), 1500);
-        } catch { /* clipboard unavailable */ }
-    };
 
     if (!flowUser?.loggedIn) {
         return (
@@ -141,6 +163,11 @@ const ProfilePage: React.FC = () => {
                     </div>
                 )}
                 <div className="mt-6"><ConnectWalletPrompt /></div>
+                {pubkey && (
+                    <div className="mt-8 max-w-3xl bg-gray-800 p-4 sm:p-6 rounded-xl border border-gray-700/60 shadow-card min-w-0">
+                        <DataSharingPanel />
+                    </div>
+                )}
             </div>
         );
     }
@@ -205,8 +232,8 @@ const ProfilePage: React.FC = () => {
                     <div className="absolute top-0 right-1/4 w-48 h-24 bg-violet-600/10 rounded-full blur-2xl" />
                 </div>
                 <div className="relative max-w-3xl mx-auto">
-                    <div className="flex justify-between items-start">
-                        <div>
+                    <div className="flex flex-wrap justify-between items-start gap-3">
+                        <div className="min-w-0">
                             <div className="flex items-center">
                                 <h1 className="text-3xl font-extrabold gradient-text mb-1">My Profile</h1>
                                 <InfoPopover title="Where your profile lives" align="right">
@@ -218,26 +245,23 @@ const ProfilePage: React.FC = () => {
                                 Your research identity
                                 {loginMethod && <> · signed in with {LOGIN_METHOD_LABEL[loginMethod].toLowerCase()}</>}
                             </p>
+                            {pubkey && (
+                                <CopyValue value={toNpub(pubkey)} head={14} tail={8} label="npub:" className="mt-1 text-xs" tone="text-gray-300" />
+                            )}
                         </div>
                         {pubkey && (
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <RelayStatus onRetry={() => void refreshProfile()} />
                                 <Link
                                     to={`/profile/${pubkey}`}
                                     className="text-sm text-purple-400 hover:text-purple-300 font-medium flex items-center gap-1.5 bg-purple-900/30 border border-purple-700/40 rounded-lg px-3 py-1.5 transition-colors hover:bg-purple-900/50"
                                 >
-                                    <ShareIcon className="h-3.5 w-3.5" /> Share Profile
+                                    <ShareIcon className="h-3.5 w-3.5" /> View public profile
                                 </Link>
-                                <button
-                                    onClick={copyNpub}
-                                    title="Copy your public key (npub). Safe to share."
-                                    className="hidden md:flex items-center gap-1.5 text-xs text-gray-400 hover:text-white font-mono bg-gray-900/60 border border-gray-700/60 px-3 py-1.5 rounded-lg"
-                                >
-                                    {shortNpub(pubkey)}
-                                    {copiedNpub ? <CheckIcon className="h-3.5 w-3.5 text-green-400" /> : <ClipboardDocumentIcon className="h-3.5 w-3.5" />}
-                                </button>
                             </div>
                         )}
                     </div>
+                    {loginMethod && <p className="mt-2 text-xs text-gray-500">{LOGIN_METHOD_NOTE[loginMethod]}</p>}
                 </div>
             </div>
 
@@ -247,10 +271,9 @@ const ProfilePage: React.FC = () => {
                     <div className="flex gap-1 bg-gray-900/70 p-1 rounded-xl border border-gray-700/50 overflow-x-auto">
                         {([
                             { id: 'profile', label: 'Profile', icon: <PencilSquareIcon className="h-4 w-4" /> },
-                            { id: 'nfts', label: `NFTs (${ownedNfts.length})`, icon: <WalletIcon className="h-4 w-4" /> },
-                            { id: 'requests', label: 'Data Requests', icon: <EnvelopeIcon className="h-4 w-4" /> },
+                            { id: 'nfts', label: `Projects (${ownedNfts.length})`, icon: <WalletIcon className="h-4 w-4" /> },
+                            { id: 'sharing', label: pendingRequests ? `Data sharing (${pendingRequests})` : 'Data sharing', icon: <EnvelopeIcon className="h-4 w-4" /> },
                             { id: 'secure-logs', label: 'Secure Logs', icon: <LockClosedIcon className="h-4 w-4" /> },
-                            { id: 'data-shared', label: 'Data Shared', icon: <LockOpenIcon className="h-4 w-4" /> },
                         ] as const).map(tab => (
                             <button
                                 key={tab.id}
@@ -270,10 +293,18 @@ const ProfilePage: React.FC = () => {
                 <p className="-mt-3 mb-5 text-xs text-gray-500 leading-relaxed">{TAB_HINTS[activeTab]}</p>
 
                 {/* ── Profile Tab ── */}
+                {activeTab === 'profile' && profileStatus === 'unreachable' && (
+                    <div className="mb-4"><RelaysUnreachable what="your saved profile" onRetry={() => void refreshProfile()} /></div>
+                )}
+                {activeTab === 'profile' && saveReport && !isEditing && (
+                    <div className="mb-4 rounded-lg border border-green-700/40 bg-green-900/20 px-4 py-2 text-sm text-green-200">
+                        Profile saved. <PublishSummary report={saveReport} className="inline" />
+                    </div>
+                )}
                 {activeTab === 'profile' && (
-                    <div className="bg-gray-800 p-6 md:p-8 rounded-xl shadow-card border border-gray-700/60">
+                    <div className="bg-gray-800 p-4 sm:p-6 md:p-8 rounded-xl shadow-card border border-gray-700/60 min-w-0">
                         {/* Header */}
-                        <div className="flex items-start gap-6 mb-8 border-b border-gray-700/60 pb-8">
+                        <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-6 mb-8 border-b border-gray-700/60 pb-8">
                             <div className="flex-shrink-0 relative">
                                 <img
                                     src={currentProfilePicture}
@@ -282,7 +313,7 @@ const ProfilePage: React.FC = () => {
                                     onError={fallbackToDefaultAvatar}
                                 />
                             </div>
-                            <div className="flex-1 w-full">
+                            <div className="flex-1 w-full min-w-0">
                                 <label className="text-xs uppercase tracking-wider text-gray-500 font-bold mb-1 block">Display Name</label>
                                 {isEditing ? (
                                     <input
@@ -293,7 +324,9 @@ const ProfilePage: React.FC = () => {
                                         placeholder="e.g. Dr. Jane Doe"
                                     />
                                 ) : (
-                                    <h2 className="text-3xl font-bold text-white">{profile?.name || 'Anonymous User'}</h2>
+                                    <h2 className="text-2xl sm:text-3xl font-bold text-white break-words">
+                                        {profileStatus === 'loading' ? <span className="inline-block h-8 w-48 animate-pulse rounded bg-gray-700 align-middle" /> : (profile?.name || 'Anonymous User')}
+                                    </h2>
                                 )}
                                 {isEditing && (
                                     <div className="mt-4">
@@ -308,7 +341,7 @@ const ProfilePage: React.FC = () => {
                                         <p className="mt-1 text-xs text-gray-500">Nostr profiles store a link to the picture, not the image itself.</p>
                                     </div>
                                 )}
-                                {!isEditing && !profile && (
+                                {!isEditing && !profile && profileStatus === 'not-found' && (
                                     <p className="mt-2 text-sm text-gray-500">
                                         No profile saved yet. Click <strong className="text-gray-300">Edit Profile</strong> to add your name, bio and academic links.
                                     </p>
@@ -327,7 +360,7 @@ const ProfilePage: React.FC = () => {
                                     placeholder="Tell us about your research, academic background, or interests..."
                                 />
                             ) : (
-                                <p className="text-gray-300 whitespace-pre-wrap leading-relaxed">
+                                <p className="text-gray-300 whitespace-pre-wrap break-words leading-relaxed">
                                     {profile?.about || <span className="italic text-gray-500">No bio set.</span>}
                                 </p>
                             )}
@@ -336,7 +369,7 @@ const ProfilePage: React.FC = () => {
                         {/* Flow Wallet */}
                         <div className="mb-8">
                             <label className="text-xs uppercase tracking-wider text-gray-500 font-bold mb-2 block">Linked Flow Wallet</label>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
                                 <WalletIcon className="h-5 w-5 text-green-400 flex-shrink-0" />
                                 {isEditing ? (
                                     <input
@@ -410,14 +443,17 @@ const ProfilePage: React.FC = () => {
                                         profile.links.map((link, index) => (
                                             <a
                                                 key={index}
-                                                href={link.url}
+                                                href={safeHttpUrl(link.url) ?? '#'}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="flex items-center justify-between p-3 bg-gray-700/50 hover:bg-gray-700 border border-gray-600 hover:border-gray-500 rounded-xl transition-all group"
                                             >
-                                                <div className="flex items-center gap-2 overflow-hidden">
+                                                <div className="flex items-center gap-2 overflow-hidden min-w-0">
                                                     <LinkIcon className="h-4 w-4 text-purple-400 flex-shrink-0" />
-                                                    <span className="font-medium text-white truncate text-sm">{link.title}</span>
+                                                    <span className="min-w-0">
+                                                        <span className="block font-medium text-white truncate text-sm">{link.title || link.url}</span>
+                                                        <span className="block truncate text-xs text-gray-500">{link.url.replace(/^https?:\/\//, '')}</span>
+                                                    </span>
                                                 </div>
                                                 <ArrowTopRightOnSquareIcon className="h-4 w-4 text-gray-500 group-hover:text-white flex-shrink-0" />
                                             </a>
@@ -430,6 +466,11 @@ const ProfilePage: React.FC = () => {
                         </div>
 
                         {/* Actions Footer */}
+                        {saveError && (
+                            <p className="mt-6 flex items-start gap-2 text-sm text-red-300">
+                                <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0" /> {saveError}
+                            </p>
+                        )}
                         <div className="mt-8 pt-6 border-t border-gray-700/60 flex justify-end">
                             {isEditing ? (
                                 <div className="flex gap-4">
@@ -457,7 +498,8 @@ const ProfilePage: React.FC = () => {
                                 </div>
                             ) : (
                                 <button
-                                    onClick={() => setIsEditing(true)}
+                                    onClick={() => { setSaveReport(null); setIsEditing(true); }}
+                                    disabled={profileStatus === 'loading'}
                                     className="bg-gray-700 text-white hover:bg-gray-600 font-semibold py-2 px-6 rounded-xl flex items-center gap-2 border border-gray-600 transition-all"
                                 >
                                     <PencilSquareIcon className="h-5 w-5" />
@@ -485,24 +527,17 @@ const ProfilePage: React.FC = () => {
                     />
                 )}
 
-                {/* ── Data Requests Tab ── */}
-                {activeTab === 'requests' && (
-                    <div className="bg-gray-800 p-6 rounded-xl border border-gray-700/60 shadow-card">
-                        <DataShareRequests />
+                {/* ── Data Sharing Tab ── */}
+                {activeTab === 'sharing' && (
+                    <div className="bg-gray-800 p-4 sm:p-6 rounded-xl border border-gray-700/60 shadow-card min-w-0">
+                        <DataSharingPanel />
                     </div>
                 )}
 
                 {/* ── Secure Logs Tab ── */}
                 {activeTab === 'secure-logs' && (
-                    <div className="bg-gray-800 p-6 rounded-xl border border-gray-700/60 shadow-card">
+                    <div className="bg-gray-800 p-4 sm:p-6 rounded-xl border border-gray-700/60 shadow-card min-w-0">
                         <SecureDataLogs />
-                    </div>
-                )}
-
-                {/* ── Data Shared Tab ── */}
-                {activeTab === 'data-shared' && (
-                    <div className="bg-gray-800 p-6 rounded-xl border border-gray-700/60 shadow-card">
-                        <DataSharedRequests />
                     </div>
                 )}
             </div>

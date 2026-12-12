@@ -7,13 +7,14 @@ import {
     DocumentTextIcon,
     LinkIcon,
     FolderOpenIcon,
-    ExclamationCircleIcon,
     BeakerIcon,
     CubeTransparentIcon,
     ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline';
 import { CheckCircleIcon } from '@heroicons/react/24/solid';
 import { ipfsUrl } from '../../utils/ipfsGateway';
+import { RelaysUnreachable } from '../nostr/RelayNotice';
+import CopyValue from '../nostr/CopyValue';
 
 const TYPE_BADGE: Record<string, { label: string; color: string }> = {
     ld50: { label: 'LD50', color: 'bg-red-500/15 text-red-400 border-red-500/25' },
@@ -60,7 +61,7 @@ const SecureDataLogs: React.FC = () => {
             const data = await getAllSecureDataForPubkey(pubkey);
             setLogs(data);
         } catch {
-            setError('Failed to fetch secure data logs. Please try again.');
+            setError('unreachable');
         } finally {
             setLoading(false);
         }
@@ -105,23 +106,12 @@ const SecureDataLogs: React.FC = () => {
             </div>
 
             {/* Error */}
-            {error && (
-                <div className="flex items-center gap-2 bg-red-900/30 text-red-300 border border-red-700/40 p-3 rounded-lg text-sm">
-                    <ExclamationCircleIcon className="h-5 w-5 flex-shrink-0" />
-                    <span className="flex-1">{error}</span>
-                    <button
-                        onClick={fetch}
-                        className="flex items-center gap-1 px-2 py-1 rounded bg-red-700/40 hover:bg-red-700/60 text-xs"
-                    >
-                        <ArrowPathIcon className="h-3 w-3" /> Retry
-                    </button>
-                </div>
-            )}
+            {error && <RelaysUnreachable what="your Secure Mode index" onRetry={fetch} />}
 
             {/* Body */}
             {loading ? (
                 <Skeleton />
-            ) : logs.length === 0 ? (
+            ) : error ? null : logs.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-14 text-center">
                     <CubeTransparentIcon className="h-12 w-12 text-gray-700 mb-4" />
                     <p className="text-gray-400 font-semibold text-sm">No Secure Data Uploaded Yet</p>
@@ -165,19 +155,17 @@ const SecureDataLogs: React.FC = () => {
 
                                             {/* Input hash */}
                                             {log.inputHash && (
-                                                <div className="bg-gray-800/80 rounded-lg px-2.5 py-1.5 mb-2 flex items-center gap-2">
+                                                <div className="bg-gray-800/80 rounded-lg px-2.5 py-1.5 mb-2 flex items-center gap-2 min-w-0">
                                                     <CubeTransparentIcon className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
-                                                    <p className="text-xs font-mono text-gray-500 truncate">
-                                                        Hash: <span className="text-gray-400">{log.inputHash.slice(0, 20)}…</span>
-                                                    </p>
+                                                    <CopyValue value={log.inputHash} head={12} tail={8} label="Input hash:" tone="text-gray-400" className="text-xs" />
                                                 </div>
                                             )}
 
                                             {/* CID */}
                                             {log.ipfs_cid && (
-                                                <div className="bg-gray-800/80 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+                                                <div className="bg-gray-800/80 rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
                                                     <LinkIcon className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
-                                                    <p className="text-xs font-mono text-cyan-400 truncate flex-1">{log.ipfs_cid}</p>
+                                                    <CopyValue value={log.ipfs_cid} head={12} tail={8} label="CID" tone="text-cyan-400" className="text-xs flex-1" />
                                                     <a
                                                         href={`${ipfsUrl(log.ipfs_cid)}`}
                                                         target="_blank"

@@ -1,6 +1,6 @@
 // src/hooks/useSecureLog.tsx
 import { useState, useEffect } from 'react';
-import { useNostr } from '../contexts/NostrContext';
+import { useNostr, RelaysUnreachableError } from '../contexts/NostrContext';
 import { useLighthouse } from './useLighthouse';
 import { encryptLargeFile, decryptLargeFile } from '../utils/encryption';
 import { fetchIpfsData } from '../utils/ipfsHelpers';
@@ -59,7 +59,25 @@ export const useSecureLog = (hasInputData: boolean) => {
             return null;
         }
 
-        console.log("🔒 Encrypting Binary Data with Nostr Keys (AES-GCM)...");
+        // 1. Read the current index first. It is one replaceable event, so publishing without the
+        //    existing entries would drop them; if no relay answers we stop before uploading anything.
+        let currentData: StoredSecureData = {};
+        const existing = await pool.query(RELAYS, {
+            kinds: [30078],
+            authors: [userPubkey],
+            '#d': [KINTAGEN_APP_DATA_TAG]
+        }, { maxWait: 8000 });
+        if (existing.answered.length === 0 && existing.events.length === 0) {
+            throw new Error("No Nostr relay answered, so your Secure Mode index could not be updated safely. Try again in a moment.");
+        }
+        // Merge every copy found (oldest first) so an entry kept by only one relay is not lost.
+        for (const ev of existing.events.sort((a, b) => a.created_at - b.created_at)) {
+            try {
+                currentData = { ...currentData, ...(JSON.parse(ev.content) as StoredSecureData) };
+            } catch {
+                console.warn("Skipping an unreadable Secure Mode index event.");
+            }
+        }
 
         // 2. Encrypt with owner's key
         const ownerConversationKey = nip44.v2.utils.getConversationKey(userPrivKey, userPubkey);
@@ -72,20 +90,6 @@ export const useSecureLog = (hasInputData: boolean) => {
         if (!encCid) throw new Error("Failed to upload encrypted data to IPFS");
 
         // 4. Update Nostr App Data (Kind 30078)
-        console.log("📝 Updating Nostr App Data...");
-
-        let currentData: StoredSecureData = {};
-        try {
-            const existingEvent = await pool.get(RELAYS, {
-                kinds: [30078],
-                authors: [userPubkey],
-                '#d': [KINTAGEN_APP_DATA_TAG]
-            });
-            if (existingEvent) currentData = JSON.parse(existingEvent.content);
-        } catch (e) {
-            console.warn("Could not retrieve or parse existing app data, starting fresh.", e);
-        }
-
         currentData[inputHash] = {
             type: dataType,
             project: project.name,
@@ -103,7 +107,7 @@ export const useSecureLog = (hasInputData: boolean) => {
         };
 
         const signedEvent = finalizeEvent(eventTemplate, userPrivKey);
-        await Promise.any(pool.publish(RELAYS, signedEvent));
+        await pool.publishWithReport(RELAYS, signedEvent);
 
         return {
             ipfs_cid: encCid,
@@ -125,55 +129,45 @@ export const useSecureLog = (hasInputData: boolean) => {
             return [];
         }
 
-        console.log(`📡 Fetching secure data for public key: ${targetPubkey}...`);
-        let allSecureData: SecureDataMeta[] = [];
+        const allSecureData: SecureDataMeta[] = [];
+        const report = await pool.query(RELAYS, {
+            kinds: [30078],
+            authors: [targetPubkey],
+            '#d': [KINTAGEN_APP_DATA_TAG]
+        }, { maxWait: 7000 });
+        if (report.answered.length === 0 && report.events.length === 0) throw new RelaysUnreachableError();
+        const events = report.events;
+        if (events.length === 0) return [];
 
-        try {
-            const events = await pool.querySync(RELAYS, {
-                kinds: [30078],
-                authors: [targetPubkey],
-                '#d': [KINTAGEN_APP_DATA_TAG]
-            });
-
-            if (events.length === 0) {
-                console.log(`No secure data events found for public key: ${targetPubkey}`);
-                return [];
+        // Merge every copy (oldest first): relays may hold different versions of the index.
+        events.sort((a, b) => a.created_at - b.created_at);
+        let aggregatedData: StoredSecureData = {};
+        for (const event of events) {
+            try {
+                aggregatedData = { ...aggregatedData, ...(JSON.parse(event.content) as StoredSecureData) };
+            } catch {
+                console.warn(`Skipping unreadable Secure Mode index event ${event.id}.`);
             }
-
-            events.sort((a, b) => a.created_at - b.created_at);
-
-            let aggregatedData: StoredSecureData = {};
-
-            for (const event of events) {
-                try {
-                    const eventData = JSON.parse(event.content) as StoredSecureData;
-                    aggregatedData = { ...aggregatedData, ...eventData };
-                } catch (e) {
-                    console.error(`Error parsing secure data content from event ${event.id}:`, e);
-                }
-            }
-
-            for (const inputHash in aggregatedData) {
-                const dataEntry = aggregatedData[inputHash];
-                allSecureData.push({
-                    ipfs_cid: dataEntry.ipfs_cid,
-                    nostr_event_id: events[0]?.id || 'N/A',
-                    nostr_pubkey: targetPubkey,
-                    encryption_algo: dataEntry.algo,
-                    storage_type: "kind:30078",
-                    type: dataEntry.type,
-                    project: dataEntry.project,
-                    nft_id: dataEntry.nft_id,
-                    timestamp: dataEntry.timestamp,
-                    inputHash: inputHash
-                });
-            }
-
-        } catch (error) {
-            console.error("Error fetching secure data from Nostr relays:", error);
-        } finally {
-            // No need to call pool.close() here as the pool is managed by NostrContext
         }
+        const newestId = events[events.length - 1]?.id || 'N/A';
+
+        for (const inputHash in aggregatedData) {
+            const dataEntry = aggregatedData[inputHash];
+            if (!dataEntry || typeof dataEntry !== 'object' || typeof dataEntry.ipfs_cid !== 'string') continue;
+            allSecureData.push({
+                ipfs_cid: dataEntry.ipfs_cid,
+                nostr_event_id: newestId,
+                nostr_pubkey: targetPubkey,
+                encryption_algo: dataEntry.algo,
+                storage_type: "kind:30078",
+                type: dataEntry.type,
+                project: dataEntry.project,
+                nft_id: dataEntry.nft_id,
+                timestamp: dataEntry.timestamp,
+                inputHash: inputHash
+            });
+        }
+        allSecureData.sort((x, y) => (y.timestamp ?? '').localeCompare(x.timestamp ?? ''));
 
         return allSecureData;
     };

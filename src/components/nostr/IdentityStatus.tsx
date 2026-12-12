@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { ClipboardDocumentIcon, CheckIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
 import { useNostr } from '../../contexts/NostrContext';
 import { LOGIN_METHOD_LABEL, shortFlowAddress, shortNpub, toNpub } from './identity';
+import RelayStatus from './RelayStatus';
 
 const Dot: React.FC<{ on: boolean; warn?: boolean }> = ({ on, warn }) => (
   <span
@@ -97,6 +98,12 @@ const IdentityStatus: React.FC = () => {
           </div>
         )}
       </div>
+
+      {pubkey && (
+        <div className="flex justify-center">
+          <RelayStatus align="left" />
+        </div>
+      )}
 
       <Link to="/how-it-works" className="block text-center text-[11px] text-gray-500 hover:text-purple-300">
         What do these do?
